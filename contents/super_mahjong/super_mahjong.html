@@ -25,7 +25,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 1.06</p>
+      <p class="version-label">ver 1.07</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -110,12 +110,23 @@
       </div>
 
       <div class="tab-panel" data-panel="missions" hidden>
-        <section class="lobby-box daily">
+        <!-- ミッションタブの中のタブ（ミッション・デイリー・エンドレス。sm_endless.js の showMTab。開いていたものは super_mahjong_mission_tab） -->
+        <div class="subtabs" role="tablist">
+          <button type="button" class="subtab" data-mtab="missions">ミッション</button>
+          <button type="button" class="subtab" data-mtab="daily">デイリー</button>
+          <button type="button" class="subtab" data-mtab="endless">エンドレス</button>
+        </div>
+        <section class="lobby-box endless" data-mpanel="endless" hidden>
+          <h2>エンドレスモード（β版）</h2>
+          <p class="note">一人で遊ぶモードです。最初にドラフト（フルパワーを5つから1つ選び、5枚のカードのセットを3つから1つ選ぶのを8回）でデッキを作り、ランダムな3人のCPUと対局を始めます。自分が飛ぶまで局が続き（場風は北の次は東に戻ります）、飛んだCPUは新しいCPUと入れ替わります（新しいCPUの持ち点は配給原点の35000点）。局が進むたびに全員の持ち点が5000点減り、場風が変わる時だけは、自分が10000点（次からは15000点、20000点…と5000点ずつ増えます）、CPUが10000点減ります。局の間には、10枚のカードから好きな枚数をデッキに足せる「追加」と、デッキからカードを1枚抜ける「削除」ができます（フルパワーは3つまで持てます）。局の間なら中断して、後から続きを遊べます（中断データはサーバーに保存され、このブラウザから続けられます）。自分が飛ぶと終わりで、終えた局の数を記録としてランキングに登録できます。</p>
+          <div id="endless-box" class="endless__body"></div>
+        </section>
+        <section class="lobby-box daily" data-mpanel="daily" hidden>
           <h2>デイリーミッション <span id="daily-date" class="ach-count"></span></h2>
           <p class="note">毎日（日本時間の0時に）内容が切り替わる、全員共通のカスタムモードの対局です。人数・長さ・デッキの決め方・ルール・対戦相手のCPUは日ごとにランダムに決まります。その日1回目の挑戦の順位と点数が、その日のあいだ記録として残ります（途中でやめても1回目です。2回目以降も挑戦できますが、記録されません）。</p>
           <div id="daily-mission" class="daily__body"></div>
         </section>
-        <section class="lobby-box">
+        <section class="lobby-box" data-mpanel="missions">
           <h2>ミッション <span id="mission-count" class="ach-count"></span></h2>
           <p class="note">自分のデッキ（推奨ルールに合うもの）で、個性的なCPUたちとデッキ構築戦で対局します（カスタムモードのルールで遊ぶミッションもあります）。条件を満たして終局するとクリアです（「他家に3回以上振り込む」のように終局が条件に無いミッションは、条件を満たした時点で、対局の途中でやめてもクリアになります）。クリアすると次のミッションに挑戦できるようになり、そのミッションのCPUとCPUが使うCカードが、通常戦・デッキ構築戦で使えるようになります。数字は成功回数/挑戦回数です（記録はこのブラウザに保存されます）。</p>
           <ul id="mission-list" class="mission-list"></ul>
@@ -156,6 +167,31 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 1.07</h3>
+          <ul>
+            <li>一人で遊ぶ「エンドレスモード（β版）」を追加しました（ミッションタブの「エンドレス」から）。ドラフトでデッキを作り、自分が飛ぶまで対局を続けます。局の間にデッキへカードを足したり抜いたりでき、中断して後から続きを遊べます。終えた局の数をエンドレスランキングに登録できます。</li>
+            <li>ミッションタブを「ミッション」「デイリー」「エンドレス」のタブに分けました。</li>
+            <li>対局の初めに、全員の名前と使うフルパワーを見せる演出を足しました（その間に牌などの画像を読み込みます）。</li>
+            <li>更新した後に初めて開いた時、その版の更新内容をお知らせで出すようにしました（前に開いた版との間の版の内容は出しません）。</li>
+            <li>オールマイティ牌13枚で聴牌している時は、春夏秋冬牌以外のすべての牌が待ちになり（フリテンになりません）、オールマイティ牌以外の牌で和了ると、その牌14枚として役を数えるようにしました。</li>
+            <li>《しまこ》で捨てる手札を、2枚から3枚に変えました。</li>
+            <li>新しいフルパワー《四字熟語》を追加しました（山札から四字熟語のカードを手札に加える度に、それがプレイ可能ならプレイします）。</li>
+            <li>じゃんけんのカード（《じゃんけん小僧》《拳で抵抗する21歳》《#本田とじゃんけん》《シャンクス》）と《きたぜぬるりと…》を削除しました。これらが入っていた自分のデッキは、その分が《削除されたカード》（《ランダム》と同じ。増やすことはできません）になります。実績「バルタン星人」も無くなりました。</li>
+            <li>《10億点カード》を《一頭地を抜く》（自分の持ち点を、1位の持ち点+1000点にするイベント）に変えました。</li>
+            <li>《攻撃ミスト》を「この局に自分が和了した場合、すべての役とドラの翻数が+1される」に変えました（ドラは1枚ごとに+1）。</li>
+            <li>《紀伊国屋文左衛門》をフルパワーにし、能力を「自分がカードを捨てる時、1枚捨てるごとに供託から500点もらう。」に変えました。</li>
+            <li>《強欲なツモ》で切った牌が鳴かれた時は、手牌の枚数が正しくなるようにツモるようにしました。</li>
+            <li>《吹氷「アイストルネード」》は、どの他家にどの牌を渡すかを先にすべて決め、渡した後で各他家が同時に切る牌を選ぶようにしました。</li>
+            <li>《アロンアルフア》で固められた牌に、接着剤の汚れが付くようにしました。</li>
+            <li>新しい役「虹七色」（7倍役満・91翻）を追加しました。鳴いていない手牌14枚がすべてオールマイティ牌の時に成立します（形から決まる役は数えません）。</li>
+            <li>カスタムモードの即断即決の制限時間を、5秒から10秒にしました。</li>
+            <li>カスタムモードの青天井では、青ドラが多いと翻数がマイナスになることもあるようにしました。</li>
+            <li>《黒神龍ザビ・カシオペヤ》の能力を「カードを５枚まで引く」から「カードを3枚引く」に変えました。</li>
+            <li>《惑わしの悪魔》でツモる3枚は、有効牌（手牌に加えるとシャンテン数が減る牌）を優先的にツモるようにしました。</li>
+            <li>《創符「流刑人形」》《流星の逆転撃》《風の辿り着く場所》《死闘》を、Cカードでない普通のカードにしました（ミッションで解放しなくても使えます）。</li>
+            <li>オールマイティ牌がとても多い手牌で、和了の判定に時間がかかりすぎて対局が止まることがあったのを直しました（オールマイティ牌が7枚以上の時は、いちばん高い解釈より少し低くなることがあります）。</li>
+            <li>和了への割り込みは、先に和了を取り消すカード（《うん、それ無理》など）だけを聞き、取り消されなかった時だけ逆転撃などを聞くようにしました（逆転撃を使った後に和了が取り消されて、罰だけ受けることが無くなります）。</li>
+          </ul>
           <h3>ver 1.06</h3>
           <ul>
             <li>牌を切った時、サーバーの返事を待たずに、すぐ手牌から河へ動かすようにしました（通信に時間がかかっても、押してから牌が動くまで待たされません）。</li>
@@ -279,6 +315,11 @@
           <p class="note">ミッションタブの「今日の記録」から登録できます。日本時間の0時にリセットされます。</p>
           <ol id="ranking-daily" class="rankboard"></ol>
         </section>
+        <section class="lobby-box">
+          <h2>エンドレスランキング</h2>
+          <p class="note">エンドレスモードで終えた局の数です。ミッションタブの「エンドレス」と、エンドレスモードの終局画面から登録できます。</p>
+          <ol id="ranking-endless" class="rankboard"></ol>
+        </section>
       </div>
 
       <div class="tab-panel" data-panel="cards" hidden>
@@ -346,7 +387,7 @@
                 <li>使ったカードは捨て場に置かれます（パワーは場を離れた時）。</li>
               </ul>
               <h4>割り込み（▲）</h4>
-              <p>他の人の行動に対して使えるカードや能力があります。割り込める人には<b>全員に同時に</b>確認が出ます。割り込みに対する割り込みもでき、後から出した方から先に解決します。同時に使った場合は、行動した人から近い席順に解決します。カードの対象は、プレイする前に選びます。</p>
+              <p>他の人の行動に対して使えるカードや能力があります。割り込める人には<b>全員に同時に</b>確認が出ます。割り込みに対する割り込みもでき、後から出した方から先に解決します。同時に使った場合は、行動した人から近い席順に解決します。和了への割り込みだけは2回に分けて聞き、先に和了を取り消すもの（《うん、それ無理》など）、取り消されなかった時にそれ以外（逆転撃など）を聞きます。カードの対象は、プレイする前に選びます。</p>
               <h4>局の終わりと対局の終わり</h4>
               <ul>
                 <li>和了か流局で局が終わります。長さは一局戦・東風戦・半荘戦から選びます（カードの効果で延びることもあります）。</li>
@@ -354,7 +395,7 @@
                 <li>終局時の順位は持ち点で決まり、同点なら最初の親から見た席順で上の人が上位です。</li>
               </ul>
               <h4>対局の途中で出てくる演出</h4>
-              <p>サイコロ・じゃんけん・ルーレットなど、カードによっては全員の画面に演出が出ます。表示に従って操作してください。選択の問い合わせが出た時は、画面の上のウィンドウから選びます（一時的に隠すこともできます）。</p>
+              <p>サイコロ・ルーレットなど、カードによっては全員の画面に演出が出ます。表示に従って操作してください。選択の問い合わせが出た時は、画面の上のウィンドウから選びます（一時的に隠すこともできます）。</p>
             </div>
           </details>
 
@@ -437,13 +478,13 @@
                 <li><b>満貫全席</b>: 翻数がいつも+4されます（ドラと同じく役にはなりません）。</li>
                 <li><b>限りなく透明に近い</b>: 白のかわりにオールマイティ牌を使います。</li>
                 <li><b>モロノリ</b>: ポン・チーでも新ドラをめくります。</li>
-                <li><b>青天井</b>: 点数を上限なしで計算します（飛びなし）。</li>
+                <li><b>青天井</b>: 点数を上限なしで計算します（飛びなし）。青ドラが多いと翻数がマイナスになることもあります。</li>
                 <li><b>文殊の知恵</b>: フルパワーを3つ使えます（クールタイムもそれぞれ）。</li>
                 <li><b>サドンデス</b>: 全員0点で始まります。</li>
                 <li><b>のろわれボディ</b>: フルパワーが《ネクロノミコン》になります（文殊の知恵なら3つのうち1つ）。</li>
                 <li><b>ショバ代</b>: 普通に捨牌するたびに200点を供託します。</li>
                 <li><b>唯々諾々</b>: カードが打ち消されません。</li>
-                <li><b>即断即決</b>: 手番やカード処理の制限時間が5秒です（カードの処理中は手番の時間が止まります）。</li>
+                <li><b>即断即決</b>: 手番やカード処理の制限時間が10秒です（カードの処理中は手番の時間が止まります）。</li>
                 <li><b>厄日</b>: 配牌に面子が来ません。九種九牌もできません。</li>
                 <li><b>ヤギ</b>: 全員の場に《ヤギ》がある状態で局が始まります（手札は捨てません）。</li>
               </ul>
@@ -463,9 +504,11 @@
                   <tr><td>6</td><td>清一色（6 / 5）</td></tr>
                   <tr><td>役満<br>（13）</td><td>国士無双・四暗刻・大三元・小四喜・字一色・緑一色・清老頭・四槓子・九蓮宝燈・天和・地和・人和</td></tr>
                   <tr><td>W役満<br>（26）</td><td>大四喜・純正国士無双（13面待ちの国士無双）・四暗刻単騎（単騎待ちの四暗刻）・純正九蓮宝燈（9面待ちの九蓮宝燈）</td></tr>
+                  <tr><td>7倍役満<br>（91）</td><td>虹七色（鳴いていない手牌14枚がすべてオールマイティ牌。形から決まる役は数えません）</td></tr>
                 </table>
               </div>
               <p class="note">ドラ・赤ドラ・裏ドラ・抜きドラは、役ではなく翻数の加算だけです。</p>
+              <p class="note">オールマイティ牌13枚で聴牌している時は、春夏秋冬牌以外のすべての牌が待ちになり、フリテンになりません。オールマイティ牌以外の牌で和了ると、その牌14枚として役を数えます。</p>
             </div>
           </details>
 
@@ -680,6 +723,52 @@
   </div>
 
   <!-- ミッションの次の対局に進むかを聞く暗転した画面（文と選択肢はサーバーから。sm_missions.js の showInterlude） -->
+  <!-- 対局の初めの演出: 全員の名前と使うフルパワー（sm_intro.js。サーバーが部屋の情報の intro を送る間）。
+       見せている間に、牌などの画像を読み込んでおく（#intro-preload は見えない所に描く） -->
+  <div id="screen-intro" class="screen intro">
+    <div class="intro__box">
+      <h1 class="intro__title">対局開始</h1>
+      <div id="intro-seats" class="intro__seats"></div>
+    </div>
+    <div id="intro-preload" class="intro__preload" aria-hidden="true"></div>
+  </div>
+
+  <!-- エンドレスモード: 局の初めに、新しく補充したCPUの「〇〇参戦！」（sm_endless.js の showCutin。部屋情報の endless.cutin の間） -->
+  <div id="screen-cutin" class="screen cutin">
+    <div id="cutin-list" class="cutin__list"></div>
+  </div>
+
+  <!-- エンドレスモードの局の間（「追加」「削除」。sm_endless.js の showShop） -->
+  <div id="screen-shop" class="screen">
+    <div class="panel lobby shop">
+      <h1 class="logo logo--small">局の間</h1>
+      <div id="shop-info" class="shop__info"></div>
+      <div class="subtabs" role="tablist">
+        <button type="button" class="subtab" data-stab="add">追加</button>
+        <button type="button" class="subtab" data-stab="remove">削除</button>
+        <button type="button" class="subtab" data-stab="deck">デッキ</button>
+      </div>
+      <div data-spanel="add">
+        <p class="note">好きな枚数を選んでデッキに足せます（選ばなくてもかまいません）。カードの絵を押すと詳細を見られます。</p>
+        <div id="shop-offer" class="shop__grid"></div>
+        <div id="shop-swap" class="shop__swap" hidden></div>
+      </div>
+      <div data-spanel="remove" hidden>
+        <p class="note">デッキからカードを1枚抜けます（抜かなくてもかまいません）。</p>
+        <div id="shop-deck" class="shop__grid"></div>
+      </div>
+      <div data-spanel="deck" hidden>
+        <p id="shop-deck-title" class="shop__deck-title"></p>
+        <div id="shop-decklist" class="shop__grid"></div>
+      </div>
+      <p id="shop-summary" class="shop__summary"></p>
+      <div class="button-row">
+        <button id="shop-suspend" class="sub-button">中断する</button>
+        <button id="shop-next" class="main-button">次の局へ</button>
+      </div>
+    </div>
+  </div>
+
   <div id="screen-interlude" class="screen interlude">
     <div class="interlude__box">
       <!-- 文と選択肢はサーバーがプレイヤーの言語で送る（1文字ずつ足すので画面では訳さない） -->
@@ -813,6 +902,17 @@
   </div>
 
   <!-- 途中退出の確認 -->
+  <!-- 更新のお知らせ: 前に開いた時と版が違えば、今の版の更新履歴だけを出す（sm_main.js の showUpdate） -->
+  <div id="update-box" class="overlay update-box" hidden>
+    <div class="overlay__box">
+      <h2 id="update-title" class="result-title"></h2>
+      <ul id="update-list" class="update-list"></ul>
+      <div class="button-row button-row--center">
+        <button id="update-ok" class="main-button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <div id="exit-box" class="overlay exit-box" hidden>
     <div class="overlay__box">
       <h2 class="result-title">対局から退出しますか？</h2>
@@ -867,6 +967,8 @@
   <script src="js/sm_result.js"></script>
   <script src="js/sm_monty.js"></script>
   <script src="js/sm_tutorial.js"></script>
+  <script src="js/sm_endless.js"></script>
+  <script src="js/sm_intro.js"></script>
   <script src="js/sm_main.js"></script>
 </body>
 </html>

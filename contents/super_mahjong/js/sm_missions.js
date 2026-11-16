@@ -243,6 +243,7 @@
 
   /** 終局画面の「もう一度挑戦」: 同じミッションに同じデッキで（デッキが無くなっていたら、選べるデッキで） */
   function retry(room) {
+    if (room && room.endless) { SM.Endless.start(); return; }
     if (room && room.daily) { retryDaily(room); return; }
     const id = (last && last.id) || (room && room.mission && room.mission.id);
     if (!id) return;
@@ -479,6 +480,7 @@
   // ---- 終局画面 ----
   /** ミッションの結果（クリア・失敗、成功/挑戦の回数、初めてのクリアで解放したもの） */
   function finalBlock(room) {
+    if (room.endless) return SM.Endless.finalBlock(room);
     if (room.daily) return dailyFinal(room);
     const m = room.mission && BY_ID.get(room.mission.id);
     if (!m) return null;

@@ -35,7 +35,7 @@
     ['cursed', 'のろわれボディ', 'フルパワーがネクロノミコンになる', true],
     ['shoba', 'ショバ代', '普通に捨牌するたびに200点供託する', true],
     ['iidaku', '唯々諾々', 'カードが打ち消されない', true],
-    ['sokudan', '即断即決', '手番やカード処理の制限時間が5秒', true],
+    ['sokudan', '即断即決', '手番やカード処理の制限時間が10秒', true],
     ['yakubi', '厄日', '配牌に面子が来ない。九種九牌もできない', true],
     ['yagi', 'ヤギ', '全員の場にヤギがある状態で局が始まる', true],
   ];
@@ -203,7 +203,7 @@
 
   function rulesText(r) {
     const cx = customOf(r);
-    const t = cx && cx.sokudan ? '制限時間5秒（即断即決）' : r.perTurn ? `1手${r.perTurn}秒${r.bank ? `+持ち時間${r.bank}秒` : ''}` : '時間無制限';
+    const t = cx && cx.sokudan ? '制限時間10秒（即断即決）' : r.perTurn ? `1手${r.perTurn}秒${r.bank ? `+持ち時間${r.bank}秒` : ''}` : '時間無制限';
     const deckMode = (r.mode === 'deck' && r.cards !== false) || Boolean(cx);
     return [
       ...(r.mode === 'deck' && r.cards !== false ? [`デッキ構築戦（${r.deckRule === 'free' ? '制限なし' : '推奨ルール'}）`] : []),
@@ -336,7 +336,7 @@
     }
     for (const p of document.querySelectorAll('.tab-panel')) p.hidden = p.dataset.panel !== open;
     SM.Net.store.set(TAB_KEY, open);
-    if (open === 'missions') SM.Missions.render();
+    if (open === 'missions') { SM.Missions.render(); SM.Endless.render(); }
     if (open === 'decks') SM.Decks.renderList();
     if (open === 'achievements') SM.Achievements.render();
     if (open === 'cards') SM.CardList.show();

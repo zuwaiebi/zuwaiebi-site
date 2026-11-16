@@ -31,16 +31,27 @@
     id: 'random', key: 'ランダム', name: 'ランダム', type: 'ランダム', typeKey: 'random', img: null, copies: 0,
     text: '■山札を作る時、使用不可のカード・ハプニング・このデッキに入れたカードを除いたカードから、ランダムに1枚選ばれる。（同じ山札の中では、ランダム同士で同じカードは出ない）\n■山札を作り直すたびに選び直す。\n■何枚でもデッキに入れられる。',
   };
-  // デッキ編集に並べるもの（「ランダム」を先頭に）
-  const EDIT_CARDS = [RANDOM, ...CARDS];
-  /** 1種類に入れられる枚数の上限（「ランダム」はデッキの合計の上限まで） */
-  const copyMax = (c) => (c === RANDOM ? TOTAL_MAX : COPY_MAX);
+  // 「削除されたカード」（2026-11-16）: 前の版で作ったデッキに入っていた、今は無いカード（削除したカード・山札に入らなく
+  // なったカード）の代わり。対局では「ランダム」と同じ（サーバーへは「ランダム」として送る）。デッキ編集では増やせず（減らせる）、
+  // これが入っているデッキの編集にだけ出る。前の版のデッキの書き出しテキストに削除したカードの名前があれば、読み込む時にこれにする
+  const DELETED = {
+    id: 'deleted', key: '削除されたカード', name: '削除されたカード', type: '削除されたカード', typeKey: 'deleted', img: null, copies: 0,
+    text: '■前の版で作ったデッキに入っていた、今は無いカードの代わり。《ランダム》と同じく、山札を作る時にランダムに1枚選ばれる。\n■デッキに新しく増やすことはできない（減らすことはできる）。',
+  };
+  // 削除したカードの名前（前の版のデッキの書き出しテキストを読み込む時に「削除されたカード」にする）
+  const REMOVED_NAMES = ['じゃんけん小僧', '拳で抵抗する21歳', '#本田とじゃんけん', 'シャンクス', 'きたぜぬるりと…', '紀伊国屋文左衛門'];
+  // デッキ編集に並べるもの（「ランダム」「削除されたカード」を先頭に）
+  const EDIT_CARDS = [RANDOM, DELETED, ...CARDS];
+  /** 1種類に入れられる枚数の上限（「ランダム」「削除されたカード」はデッキの合計の上限まで） */
+  const copyMax = (c) => (c === RANDOM || c === DELETED ? TOTAL_MAX : COPY_MAX);
+  /** デッキ編集で増やせないカード（まだ解放していないCカードと「削除されたカード」） */
+  const cantAdd = (c) => c === DELETED || isLockedC(c);
   // デッキのフルパワーとして選べるもの（すべてのフルパワー。《ネクロノミコン》のように、ゲーム開始時のフルパワーとして
   // 選べないものも選べるが、推奨ルールには合わない（isBannedFp））
   // フルパワー＋（《過大強化咲夜》。《咲夜》からだけ出る）は選べない
   const FULLS = ALL.filter((c) => c.typeKey === 'full' && !c.plus);
-  const BY_ID = new Map([...ALL, RANDOM].map((c) => [c.id, c]));
-  const BY_KEY = new Map([...ALL, RANDOM].map((c) => [c.key, c]));
+  const BY_ID = new Map([...ALL, RANDOM, DELETED].map((c) => [c.id, c]));
+  const BY_KEY = new Map([...ALL, RANDOM, DELETED].map((c) => [c.key, c]));
   // 同じ名前のカードが何種類あるか（《プレゼント！》は4種類を合わせて3枚まで）
   const NAME_KINDS = new Map();
   for (const c of CARDS) NAME_KINDS.set(c.name, (NAME_KINDS.get(c.name) || 0) + 1);
@@ -80,10 +91,11 @@
     if (!raw || typeof raw !== 'object') return null;
     const counts = {};
     for (const [key, v] of Object.entries(raw.cards || {})) {
-      const c = BY_KEY.get(key);
-      if (!c || !EDIT_CARDS.includes(c)) continue;
-      const n = Math.min(copyMax(c), Math.floor(Number(v)));
-      if (n > 0) counts[c.id] = n;
+      // 今は無いカード・山札に入らなくなったカード（《紀伊国屋文左衛門》がフルパワーになったなど）は「削除されたカード」にする
+      const known = BY_KEY.get(key);
+      const c = known && EDIT_CARDS.includes(known) ? known : DELETED;
+      const n = Math.floor(Number(v));
+      if (n > 0) counts[c.id] = Math.min(copyMax(c), (counts[c.id] || 0) + n);
     }
     const fp = BY_KEY.get(raw.fp);
     return { id: String(raw.id || newId()), name: cleanName(raw.name), fp: fp && FULLS.includes(fp) ? fp.id : null, counts };
@@ -257,7 +269,7 @@
 
   /** 推奨ルールで引っかかっているカードか（使えない・同名の上限を超えている） */
   function isOver(d, c) {
-    if (!d.counts[c.id] || c === RANDOM) return false;
+    if (!d.counts[c.id] || c === RANDOM || c === DELETED) return false;
     if (isBanned(c)) return true;
     return !UNLIMITED_NAMES.includes(c.name) && sameNameCount(d, c) > sameNameMax(c.name);
   }
@@ -265,6 +277,7 @@
   /** カードの詳細に出す、推奨ルールでの枚数の決まり */
   function limitText(c) {
     if (c === RANDOM) return '何枚でも入れられます（推奨ルールの60枚にも数えます）';
+    if (c === DELETED) return '前の版のデッキに入っていた、今は無いカードの代わりです。減らせますが、増やすことはできません（推奨ルールの60枚には数えます）';
     if (isLockedC(c)) return 'ミッションモード用のCカードです。ミッションをクリアすると解放されます（推奨ルールでは使えません）';
     if (isBanned(c)) return c.c ? 'ミッションモード用のCカードです。推奨ルールでは使えません（制限なしの部屋なら使えます）' : '推奨ルールでは使えません';
     if (UNLIMITED_NAMES.includes(c.name)) return '推奨ルールでも何枚でも入れられます';
@@ -281,7 +294,15 @@
 
   /** サーバーに送る形 */
   // サーバーへ送る形。cUnlocked は自分が解放したCカード（制限なしの部屋で、サーバーもこれでデッキを検査する）
-  const toServer = (d) => ({ name: d.name, counts: { ...d.counts }, fp: d.fp, cUnlocked: myUnlocked() });
+  // 「削除されたカード」は「ランダム」と同じなので、「ランダム」に足して送る
+  function toServer(d) {
+    const counts = { ...d.counts };
+    if (counts[DELETED.id]) {
+      counts[RANDOM.id] = (counts[RANDOM.id] || 0) + counts[DELETED.id];
+      delete counts[DELETED.id];
+    }
+    return { name: d.name, counts, fp: d.fp, cUnlocked: myUnlocked() };
+  }
 
   // ---- テキストで書き出す・読み込む ----
   function toText(d) {
@@ -310,7 +331,8 @@
       }
       // 「カード名 ×枚数」（× の代わりに x・* でもよい。枚数が無ければ1枚）
       m = line.normalize('NFKC').match(/^(.+?)\s*[×xX*✕]\s*(\d+)$/);
-      const c = CARD_BY_NORM.get(norm(m ? m[1] : line));
+      const cardName = norm(m ? m[1] : line);
+      const c = CARD_BY_NORM.get(cardName) || (REMOVED_NAMES.some((x) => norm(x) === cardName) ? DELETED : null);
       if (!c) { unknown.push(line); continue; }
       if (isLockedC(c)) { if (!locked.includes(c.name)) locked.push(c.name); continue; }
       const n = m ? Number(m[2]) : 1;
@@ -469,8 +491,8 @@
       if (only && !edit.deck.counts[c.id]) continue;
       // 中国語の表示では中国語の名前でも探せる
       if (q && !norm(c.name).includes(q) && !norm(SM.I18n.card(c).name).includes(q)) continue;
-      // まだ解放していないCカードは出さない（前から入っている分は、減らせるように出す）
-      if (isLockedC(c) && !edit.deck.counts[c.id]) continue;
+      // まだ解放していないCカードと「削除されたカード」は出さない（前から入っている分は、減らせるように出す）
+      if (cantAdd(c) && !edit.deck.counts[c.id]) continue;
       grid.appendChild(gridItem(c));
     }
     if (!grid.childNodes.length) {
@@ -519,7 +541,7 @@
       box.classList.toggle('is-over', isOver(d, c));
       box.querySelector('.card-count__n').textContent = `${n}枚`;
       box.querySelector('[data-step="-1"]').disabled = n <= 0;
-      box.querySelector('[data-step="1"]').disabled = n >= copyMax(c) || full || isLockedC(c);
+      box.querySelector('[data-step="1"]').disabled = n >= copyMax(c) || full || cantAdd(c);
     }
   }
 
@@ -535,8 +557,17 @@
       else by.happening += n;
     }
     const random = d.counts[RANDOM.id] || 0;
+    const deleted = d.counts[DELETED.id] || 0;
     $('deck-edit-total').textContent = `${total}枚`;
-    $('deck-edit-types').textContent = `イベント${by.event}・パワー${by.power}・ハプニング${by.happening}${by.quest ? `・クエスト${by.quest}` : ''}${random ? `・ランダム${random}` : ''}`;
+    // 後ろに付ける「・クエスト3」などは別の文字の塊にする（中国語の表示で、それぞれを型で訳せるように）
+    const types = $('deck-edit-types');
+    types.textContent = `イベント${by.event}・パワー${by.power}・ハプニング${by.happening}`;
+    for (const [label, n] of [['クエスト', by.quest], ['ランダム', random], ['削除されたカード', deleted]]) {
+      if (!n) continue;
+      const span = document.createElement('span');
+      span.textContent = `・${label}${n}`;
+      types.appendChild(span);
+    }
     const st = $('deck-edit-check');
     st.className = `deck-edit__check ${problems.length ? 'is-ng' : 'is-ok'}`;
     st.textContent = problems.length ? `推奨ルールに合いません: ${problems.join(' / ')}` : '推奨ルールOK';
@@ -564,7 +595,7 @@
       num.className = 'card-count-edit__n';
       num.textContent = `${n}枚`;
       const plus = smallButton('＋', () => { setCount(c, n + 1); show(); }, 'card-count-edit__step');
-      plus.disabled = n >= copyMax(c) || totalOf(edit.deck) >= TOTAL_MAX || isLockedC(c);
+      plus.disabled = n >= copyMax(c) || totalOf(edit.deck) >= TOTAL_MAX || cantAdd(c);
       const note = document.createElement('div');
       note.className = `card-count-edit__def${isOver(edit.deck, c) ? ' is-over' : ''}`;
       note.textContent = limitText(c);
@@ -687,6 +718,7 @@
 
   function init() {
     SM.Cards.register(RANDOM);
+    SM.Cards.register(DELETED);
     load();
     $('decks-close').addEventListener('click', () => { $('decks').hidden = true; });
     $('decks').addEventListener('click', (e) => { if (e.target.id === 'decks') $('decks').hidden = true; });

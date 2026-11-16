@@ -9,7 +9,7 @@
   const LIST = window.SM_ACHIEVEMENTS || [];
   const BY_ID = new Map(LIST.map((a) => [a.id, a]));
   // 累計で達成する実績（実績.txt の条件の回数）: 実績のID（実績.txt の番号） -> [記録の種類, 回数, 単位]
-  const GOALS = { 1: ['games', 100, '回'], 12: ['present', 10, '回'], 14: ['beam', 20, '枚'], 30: ['choki', 10, '回'], 33: ['yoji', 50, '枚'] };
+  const GOALS = { 1: ['games', 100, '回'], 12: ['present', 10, '回'], 14: ['beam', 20, '枚'], 33: ['yoji', 50, '枚'] };
   // 実績の種類（実績.txt の見出し。画面のタブ）
   const CATEGORIES = [['game', '対局'], ['card', 'カード'], ['mission', 'ミッション']];
   const CAT_KEY = 'super_mahjong_ach_tab';

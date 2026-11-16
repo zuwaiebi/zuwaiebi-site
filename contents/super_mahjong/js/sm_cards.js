@@ -5,7 +5,7 @@
 
   const DEFS = new Map((window.SM_CARDS || []).map((c) => [c.id, c]));
   const TYPE_COLOR = {
-    power: '#0070C0', full: '#FF0000', plus: '#00B050', event: '#FFC000', happening: '#7030A0', random: '#5f6b7a', quest: '#8C6A3F',
+    power: '#0070C0', full: '#FF0000', plus: '#00B050', event: '#FFC000', happening: '#7030A0', random: '#5f6b7a', deleted: '#8a8f98', quest: '#8C6A3F',
   };
   const IMG_DIR = 'data/card_img/';
   // ミッションで解放していないCカード（カード一覧の locked）: イラストは鍵の絵、テキストはこの文にする
@@ -106,7 +106,7 @@
         // 長い名前は名前だけを「…」で切り、文字数はいつも見せる
         + (v.jname ? `<div class="card__jname notranslate" lang="ja"><span class="card__jname-name">${esc(v.jname)}</span><span class="card__jname-n">(${v.jlen}字)</span></div>` : '')
         // イラストがまだ無いカード（新カードなど）は仮の絵（NO IMAGE）。画像を data/card_img/ に置いて build-cards を実行すると差し替わる
-        + `<div class="card__art${img || def.typeKey === 'random' ? '' : ' card__art--empty'}">${img ? `<img src="${IMG_DIR}${encodeURIComponent(img)}" alt="" loading="lazy" draggable="false">` : ''}</div>`
+        + `<div class="card__art${img || def.typeKey === 'random' || def.typeKey === 'deleted' ? '' : ' card__art--empty'}">${img ? `<img src="${IMG_DIR}${encodeURIComponent(img)}" alt="" loading="lazy" draggable="false">` : ''}</div>`
         + `<div class="card__type">${typeBadge(def)}</div>`
         + (size === 'full' ? `<div class="card__text notranslate">${o.locked ? `<p>${esc(SM.I18n.t(LOCKED_TEXT))}</p>` : formatText(def, o.count)}</div>` : '');
       // カードごとに変わる数（クエストの残り回数など）は、小さい表示でも右上に出す

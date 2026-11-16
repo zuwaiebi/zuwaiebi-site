@@ -86,7 +86,7 @@
     if (performance.now() < leavingUntil) return;
     const room = m.room;
     // ミッション・デイリーミッションの部屋は待機室を通さずにすぐ始まる（作った直後の待機中の知らせは見せない）
-    if ((room.mission || room.daily) && room.state === 'waiting') return;
+    if ((room.mission || room.daily || room.endless) && room.state === 'waiting') return;
     state.room = room;
     protectNames(room);
     applyTheme(room);
@@ -125,6 +125,15 @@
       show('screen-interlude');
       return;
     }
+    // エンドレスモードの局の間（「追加」「削除」）
+    if (room.state === 'shop') {
+      SM.Result.hideRound();
+      SM.Prompt.hide();
+      SM.Monty.update(null);
+      SM.Endless.showShop(room);
+      show('screen-shop');
+      return;
+    }
     if (room.state === 'finished') {
       SM.Result.hideRound();
       SM.Prompt.hide();
@@ -136,6 +145,20 @@
     if (m.pregame) {
       SM.Prompt.showPregame(m.pregame, room);
       show('screen-pregame');
+      return;
+    }
+    // エンドレスモード: 局の初めに、新しく補充したCPUの「〇〇参戦！」
+    if (room.endless && room.endless.cutin) {
+      SM.Result.hideRound();
+      SM.Prompt.hide();
+      SM.Endless.showCutin(room);
+      show('screen-cutin');
+      return;
+    }
+    // 対局の初めの演出（チュートリアルでは出さない）
+    if (m.intro && !(SM.Tutorial && SM.Tutorial.active())) {
+      SM.Intro.show(m.intro, room);
+      show('screen-intro');
       return;
     }
     show('screen-game');
@@ -162,10 +185,13 @@
     const mission = Boolean(state.room && state.room.mission);
     // デイリーミッション: その日1回目の挑戦は、途中でやめても1回目（記録は途中退出）
     const daily = Boolean(state.room && state.room.daily);
+    const endless = Boolean(state.room && state.room.endless);
     $('exit-box').querySelector('.result-title').textContent = tut ? 'チュートリアルをやめますか？'
-      : mission ? 'ミッションをやめますか？' : daily ? 'デイリーミッションをやめますか？' : '対局から退出しますか？';
-    $('exit-ok').textContent = tut || mission || daily ? 'やめる' : '退出する';
-    $('exit-text').textContent = tut
+      : mission ? 'ミッションをやめますか？' : daily ? 'デイリーミッションをやめますか？' : endless ? 'エンドレスモードをやめますか？' : '対局から退出しますか？';
+    $('exit-ok').textContent = tut || mission || daily || endless ? 'やめる' : '退出する';
+    $('exit-text').textContent = endless
+      ? '局の途中でやめると、この局の始めから続きになります（ミッションタブの「エンドレス」から続きを遊べます）。局の間の画面の「中断する」なら、その所から続けられます。'
+      : tut
       ? '練習はロビーの「ガイド」から、何度でもやり直せます。'
       : missionAchieved(state.room) ? 'ミッションの条件はもう満たしています。ここでやめても、このミッションは成功になります（今の順位と点数で結果の画面に移ります）。'
       : mission ? '途中でやめると、このミッションは失敗になります（挑戦した回数には数えます）。'
@@ -183,7 +209,8 @@
       return;
     }
     const daily = Boolean(state.room && state.room.daily);
-    const mission = Boolean(state.room && state.room.mission) || daily;
+    const endless = Boolean(state.room && state.room.endless);
+    const mission = Boolean(state.room && state.room.mission) || daily || endless;
     const code = state.room && !mission ? state.room.code : '';
     const achieved = missionAchieved(state.room);
     $('exit-box').hidden = true;
@@ -210,8 +237,30 @@
     show('screen-lobby');
     if (mission) {
       SM.Lobby.showTab('missions');
-      toast(daily ? 'デイリーミッションをやめました' : 'ミッションをやめました');
+      if (endless) SM.Endless.showMTab('endless');
+      toast(daily ? 'デイリーミッションをやめました' : endless ? 'エンドレスモードをやめました（この局の始めから続きを遊べます）' : 'ミッションをやめました');
     } else toast(code ? `対局から退出しました（部屋コード ${code} で戻れます）` : '対局から退出しました');
+  }
+
+  // 更新のお知らせ（2026-11-16）: 前に開いた時の版（SEEN_KEY）と今の版（ロビーの ver 表示）が違えば、今の版の更新履歴だけ
+  // （更新履歴の一番上の版の項目。間の版は出さない）を出す。初めて開いた人（覚えている版が無い）には出さない。開いたら今の版を覚える
+  const SEEN_KEY = 'super_mahjong_seen_version';
+  function showUpdate() {
+    const label = document.querySelector('.version-label');
+    const ver = label ? label.textContent.trim() : '';
+    if (!ver) return;
+    const seen = SM.Net.store.get(SEEN_KEY);
+    SM.Net.store.set(SEEN_KEY, ver);
+    if (!seen || seen === ver) return;
+    const head = document.querySelector('.version-history h3');
+    const list = head && head.nextElementSibling;
+    if (!list || head.textContent.trim() !== ver) return;
+    const ul = $('update-list');
+    ul.innerHTML = '';
+    // 更新履歴の項目をそのまま写す（中国語の表示なら、もう訳した文）
+    for (const li of list.querySelectorAll(':scope > li')) ul.appendChild(li.cloneNode(true));
+    $('update-title').textContent = `更新のお知らせ（${ver}）`;
+    $('update-box').hidden = false;
   }
 
   function init() {
@@ -224,6 +273,7 @@
     SM.Decks.init();
     SM.Achievements.init();
     SM.Missions.init();
+    SM.Endless.init();
     SM.Ranking.init();
     SM.CardList.init();
     SM.Lobby.init();
@@ -238,6 +288,9 @@
     $('exit-ok').addEventListener('click', doExit);
     $('exit-cancel').addEventListener('click', () => { $('exit-box').hidden = true; });
     $('exit-box').addEventListener('click', (e) => { if (e.target.id === 'exit-box') $('exit-box').hidden = true; });
+    $('update-ok').addEventListener('click', () => { $('update-box').hidden = true; });
+    $('update-box').addEventListener('click', (e) => { if (e.target.id === 'update-box') $('update-box').hidden = true; });
+    showUpdate();
 
     SM.Net.onStatus((s) => {
       const bar = $('status-bar');

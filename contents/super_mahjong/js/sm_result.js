@@ -163,13 +163,14 @@
     box.appendChild(ol);
     // ミッション: 結果（クリア・失敗）を上に出し、「もう一度挑戦」「ミッション一覧へ」にする（待機室は無い）。
     // デイリーミッションも同じ（結果の代わりに、今日の記録にしたか）
-    const solo = Boolean(room.mission || room.daily);
+    const solo = Boolean(room.mission || room.daily || room.endless);
     const mission = solo && SM.Missions ? SM.Missions.finalBlock(room) : null;
     if (mission) box.prepend(mission);
     $('btn-back-room').hidden = !room.youAreHost || solo;
     $('final-wait').hidden = room.youAreHost || solo;
     $('btn-mission-retry').hidden = !solo;
     $('btn-final-leave').textContent = solo ? 'ミッション一覧へ' : 'ロビーへ';
+    $('btn-mission-retry').textContent = room.endless ? 'もう一度はじめる' : 'もう一度挑戦';
     void scores;
   }
 
@@ -183,7 +184,8 @@
     $('btn-final-leave').addEventListener('click', () => {
       const room = SM.Main.state.room;
       SM.Missions.afterResult(room, () => {
-        if (room && (room.mission || room.daily)) SM.Lobby.showTab('missions');
+        if (room && (room.mission || room.daily || room.endless)) SM.Lobby.showTab('missions');
+        if (room && room.endless) SM.Endless.showMTab('endless');
         SM.Net.send({ type: 'leaveRoom' });
       });
     });

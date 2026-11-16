@@ -1,4 +1,4 @@
-// ランキング（ロビーの「ランキング」タブ）: 最高翻数和了ランキング（5位まで）とデイリーランキング（今日の3位まで）。
+// ランキング（ロビーの「ランキング」タブ）: 最高翻数和了ランキング（5位まで）とデイリーランキング（今日の3位まで）、エンドレスランキング（5位まで）。
 // ランキングはサーバーが持つ（'getRanking' で問い合わせ、'ranking' で届く。自分の登録には mine が付く）。
 // 登録は、データタブの「いちばん翻数の高い和了」とミッションタブの今日の記録・デイリーミッションの終局画面の「ランキングに登録」から
 // （'submitRanking'。和了した時・終局した時にサーバーがくれた証明書 proof を送る。名前とアイコンは登録した時のもの。結果は 'rankingResult'）。
@@ -6,7 +6,7 @@
 (function () {
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const $ = (id) => document.getElementById(id);
-  const TITLE = { best: '最高翻数和了ランキング', daily: 'デイリーランキング' };
+  const TITLE = { best: '最高翻数和了ランキング', daily: 'デイリーランキング', endless: 'エンドレスランキング' };
   const WAIT_MS = 10000;   // 登録の結果を待つ時間（返事が無ければ押せるように戻す）
   let data = null;         // 最後に届いたランキング { best: [...], daily: { date, entries: [...] } }
   const pending = {};      // kind -> 登録の結果を待っている { done, timer }
@@ -96,6 +96,7 @@
   function paint() {
     paintBest();
     paintDaily();
+    paintEndless();
   }
 
   const emptyRow = (text) => {
@@ -183,9 +184,28 @@
     }
   }
 
+  /** エンドレスランキング（終えた局の数。5位まで） */
+  function paintEndless() {
+    const ol = $('ranking-endless');
+    if (!ol) return;
+    ol.innerHTML = '';
+    if (!data) { ol.appendChild(emptyRow('サーバーからランキングを読み込んでいます…')); return; }
+    if (!data.endless.length) { ol.appendChild(emptyRow('まだ登録がありません。ミッションタブの「エンドレス」から登録できます。')); return; }
+    SM.I18n.setNames('rankEndless', data.endless.map((e) => e.name));
+    for (const e of data.endless) {
+      const li = document.createElement('li');
+      li.className = `rankboard__item${e.mine ? ' is-you' : ''}`;
+      const head = document.createElement('div');
+      head.className = 'rankboard__head';
+      head.append(rankEl(e.rank), whoEl(e), span('rankboard__value', `${e.rounds}局`), span('rankboard__sub', `${dateText(e.at)} に登録`));
+      li.appendChild(head);
+      ol.appendChild(li);
+    }
+  }
+
   function init() {
     SM.Net.on('ranking', (m) => {
-      data = { best: Array.isArray(m.best) ? m.best : [], daily: m.daily || { date: '', entries: [] } };
+      data = { best: Array.isArray(m.best) ? m.best : [], daily: m.daily || { date: '', entries: [] }, endless: Array.isArray(m.endless) ? m.endless : [] };
       if (shown()) paint();
     });
     SM.Net.on('rankingResult', (m) => finish(m.kind, m));

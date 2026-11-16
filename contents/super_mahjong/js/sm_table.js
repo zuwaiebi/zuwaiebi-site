@@ -104,7 +104,7 @@
     if (changed('head', [seatInfo, p.wind, p.score, p.riichi, p.out, p.cards.handCount])) renderHead(game, panel, p, seatInfo, self);
     if (changed('field', [p.cards.field, p.cards.hand])) renderField(game, panel, p, self);
     if (changed('river', [p.discards, Boolean(game.lastDiscard && game.lastDiscard.seat === p.seat)])) renderRiver(game, panel, p, size);
-    if (changed('melds', [p.hand, p.shown, p.handCount, p.kita, p.melds, p.held, p.altCount])) renderMelds(game, panel, p, self);
+    if (changed('melds', [p.hand, p.shown, p.handCount, p.kita, p.melds, p.held, p.altCount, p.glued])) renderMelds(game, panel, p, self);
   }
 
   /** 名前の行（上家などの関係・風・アイコン・名前・点数・リーチ・離脱・手札の枚数） */
@@ -218,11 +218,14 @@
     if (!self) {
       const hidden = document.createElement('div');
       hidden.className = 'hidden-hand';
+      // 《アロンアルフア》で固められた牌（見えている手牌だけ）は接着剤の汚れ
+      const glued = new Set(p.glued || []);
+      const gc = (t) => (glued.has(t) ? 'is-glued' : '');
       if (p.hand) {
-        p.hand.forEach((t) => hidden.appendChild(tileEl(t, { size: 'sm', red: game.red })));
+        p.hand.forEach((t) => hidden.appendChild(tileEl(t, { size: 'sm', red: game.red, cls: gc(t) })));
       } else {
         const shown = p.shown || [];
-        shown.forEach((t) => hidden.appendChild(tileEl(t, { size: 'xs', red: game.red })));
+        shown.forEach((t) => hidden.appendChild(tileEl(t, { size: 'xs', red: game.red, cls: gc(t) })));
         for (let i = shown.length; i < p.handCount; i++) hidden.appendChild(tileEl(null, { size: 'xs' }));
       }
       melds.appendChild(hidden);
@@ -314,7 +317,7 @@
   function renderHand(game) {
     const me = game.players[game.you];
     // 手牌は、選んでいる牌・切れる牌など操作の状態（sm_input・手牌から選ぶ sm_prompt）も比べて、同じなら作り直さない
-    if (partChanged('hand', [me.hand, me.drawn, me.forceTiles, me.maskTiles, me.masked, me.heldTiles, SM.Input.handState(), SM.Prompt.handPickState()])) {
+    if (partChanged('hand', [me.hand, me.drawn, me.forceTiles, me.maskTiles, me.masked, me.heldTiles, me.glued, SM.Input.handState(), SM.Prompt.handPickState()])) {
       renderHandTiles(game, me);
     }
     if (partChanged('next', me.next)) renderNext(me.next);
@@ -387,9 +390,11 @@
     const forced = new Set(me.forceTiles || []);
     // 《ダウジング》: ツモった手番の間だけ？で見せる牌
     const masked = new Set(me.maskTiles || []);
+    // 《アロンアルフア》で固められて動かせない牌は接着剤の汚れ
+    const glued = new Set(me.glued || []);
     const els = new Map();
     const make = (t, extraCls) => {
-      const e = tileEl(t, { red: game.red, size: 'hand', cls: `${extraCls}${forced.has(t) ? ' is-force' : ''}`, mask: me.masked || masked.has(t) });
+      const e = tileEl(t, { red: game.red, size: 'hand', cls: `${extraCls}${forced.has(t) ? ' is-force' : ''}${glued.has(t) ? ' is-glued' : ''}`, mask: me.masked || masked.has(t) });
       input.decorateHandTile(e, t);
       const at = fx.enter.get(t);
       if (at !== undefined) {

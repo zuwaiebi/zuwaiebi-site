@@ -378,6 +378,9 @@ input[type=text], input[type=number], select {
 .options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 12px; color: var(--muted); padding-top: 4px; }
 /* .overlay（後の行）の z-index に負けないよう、詰めて書く（選択ウィンドウ・カード詳細より前に出す） */
 .overlay.exit-box { z-index: 58; }
+/* 更新のお知らせ（前に開いた時と版が違う時だけ。今の版の更新履歴） */
+.overlay.update-box { z-index: 59; }
+.update-list { margin: 0 0 14px; padding-left: 1.4em; text-align: left; font-size: 14px; line-height: 1.7; }
 .exit-text { font-size: 14px; line-height: 1.6; margin: 0 0 4px; }
 /* ミッションの条件を終局を待たずに満たした時の「退出」（押すと、やめても成功になることを知らせる） */
 [data-exit].is-blink { animation: exitBlink 1s ease-in-out infinite; }
@@ -471,6 +474,9 @@ input[type=text], input[type=number], select {
 /* デッキの「ランダム」（イラストの代わりに？） */
 .card[data-type="random"] .card__art { display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #eef1f6 0 6px, #e1e6ee 6px 12px); }
 .card[data-type="random"] .card__art::after { content: '？'; font-weight: 900; line-height: 1; color: #5f6b7a; font-size: calc(var(--cw) * 0.3); }
+/* デッキの「削除されたカード」（前の版のデッキに入っていた、今は無いカードの代わり。イラストの代わりに ✕） */
+.card[data-type="deleted"] .card__art { display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #f0f0f0 0 6px, #e2e2e2 6px 12px); }
+.card[data-type="deleted"] .card__art::after { content: '✕'; font-weight: 900; line-height: 1; color: #8a8f98; font-size: calc(var(--cw) * 0.3); }
 .card__type { margin-top: calc(var(--cw) * 0.035); }
 .card__badge {
   display: inline-block; color: #fff;
@@ -695,6 +701,18 @@ input[type=text], input[type=number], select {
   border: 3px solid #2ecc71; border-radius: 12% / 9%;
 }
 .card.is-force { outline: 3px solid #2ecc71; outline-offset: 1px; }
+/* 《アロンアルフア》で固められて動かせない牌: 接着剤が垂れて固まったような汚れ（黄ばんだ半透明の塊と、つやの白い点）。動かさない */
+.tile.is-glued::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 12% / 9%;
+  background:
+    radial-gradient(ellipse 14% 9% at 30% 20%, #ffffffee 0 40%, #ffffff00 100%),
+    radial-gradient(ellipse 44% 26% at 32% 24%, #ddc976e0 0 50%, #cdb85c99 60%, #cdb85c00 74%),
+    radial-gradient(ellipse 9% 7% at 70% 57%, #ffffffdd 0 40%, #ffffff00 100%),
+    radial-gradient(ellipse 24% 32% at 68% 62%, #d9c46fd9 0 52%, #c9b25799 62%, #c9b25700 76%),
+    radial-gradient(ellipse 20% 12% at 38% 86%, #d6c06acc 0 50%, #d6c06a00 76%),
+    radial-gradient(ellipse 7% 16% at 86% 30%, #dcc874c2 0 55%, #dcc87400 80%);
+  box-shadow: inset 0 0 0 1px #b8a25a66;
+}
 /* 比べる演出で牌の代わりに出す文字（ツモ和了） */
 .fx-compare__tile.is-label { font-weight: 700; color: #e74c3c; font-size: 20px; }
 /* 《カード名》: 押すとそのカードの詳細を出す */
@@ -1302,3 +1320,74 @@ html[lang="zh-Hant"] .seat.is-thinking .seat__name::after { content: " …思考
 .card__jname-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .card__jname-n { flex: none; }
 .card--tiny .card__jname { display: none; }
+
+/* ミッションタブの中のタブ（ミッション・デイリー・エンドレス）と、エンドレスモードの局の間の「追加」「削除」のタブ */
+.subtabs { display: flex; gap: 0; margin: 0 0 12px; }
+.subtab {
+  flex: 1; padding: 8px 10px; border: 2px solid #ffffff40; background: #0003; color: var(--ink); font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.subtab:first-child { border-radius: 10px 0 0 10px; }
+.subtab:last-child { border-radius: 0 10px 10px 0; }
+.subtab + .subtab { border-left: none; }
+.subtab.is-active { background: var(--accent); border-color: var(--accent); color: #2b1a00; }
+/* エンドレスモードの欄 */
+.endless__record { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.endless__rounds { font-size: 22px; font-weight: 800; }
+.endless__go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.endless__save { flex-basis: 100%; font-weight: 700; }
+/* 局の間（「追加」「削除」） */
+.shop__info { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.shop__done { font-size: 18px; font-weight: 800; }
+.shop__penalty { color: #ffd0d0; }
+.shop__replaced { color: #fff1b3; }
+.shop__scores { margin: 4px 0 0; }
+.shop__grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 6px 0; }
+.shop__item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border-radius: 8px; border: 2px solid transparent; }
+.shop__item.is-picked { border-color: var(--accent); background: #ffffff14; }
+.shop__pick.is-on { background: var(--accent); color: #2b1a00; }
+.shop__swap { margin-top: 8px; padding: 8px; border-radius: 8px; background: #0003; }
+.shop__swap-title { display: block; font-weight: 700; margin-bottom: 4px; }
+.shop__fps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; justify-content: center; }
+.shop__label { flex-basis: 100%; text-align: center; font-size: 13px; opacity: 0.8; }
+.shop__summary { text-align: center; font-weight: 700; margin: 8px 0; }
+.shop__warn { color: #ffb3b3; margin-left: 4px; }
+
+/* 対局の初めの演出（全員の名前と使うフルパワー。sm_intro.js） */
+.intro { align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #1b5a36, #0b2416 75%); }
+.intro__box { width: min(760px, 100%); padding: 16px; }
+.intro__title { margin: 0 0 14px; text-align: center; font-size: 26px; letter-spacing: 0.3em; color: var(--accent); animation: introTitle 0.6s ease-out both; }
+.intro__seats { display: flex; flex-direction: column; gap: 10px; }
+.intro__seat {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px;
+  background: #0006; border: 2px solid #ffffff30; animation: introSeat 0.5s ease-out both;
+}
+.intro__seat.is-you { border-color: var(--accent); }
+.intro__who { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 18px; font-weight: 800; }
+.intro__who .picon { width: 44px; height: 44px; flex-shrink: 0; }
+.intro__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.intro__fps { display: flex; gap: 6px; flex-shrink: 0; }
+/* 画像を読み込むためだけに描く牌（見えない所） */
+.intro__preload { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
+@keyframes introTitle { from { opacity: 0; transform: scale(1.4); } to { opacity: 1; transform: none; } }
+@keyframes introSeat { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .intro__title, .intro__seat { animation: none; }
+}
+
+/* エンドレスモード: 局の間の点数の移動（和了の結果と同じ表）とデッキの中身 */
+.shop__scores { background: var(--card); color: var(--card-ink); border-radius: 10px; margin: 6px auto 0; }
+.shop__scores tr.is-you td { background: #fff3c4; }
+.shop__deck-title { text-align: center; font-weight: 800; margin: 4px 0; }
+/* エンドレスモード: 局の初めの「〇〇参戦！」 */
+.cutin { align-items: center; justify-content: center; background: #000d; overflow: hidden; }
+.cutin__list { display: flex; flex-direction: column; gap: 22px; width: 100%; }
+.cutin__item {
+  display: flex; align-items: center; justify-content: center; gap: 18px; padding: 18px 16px;
+  background: linear-gradient(100deg, transparent 0 3%, #b5121bee 3% 97%, transparent 97%);
+  border-top: 3px solid #ffde59; border-bottom: 3px solid #ffde59;
+  transform: skewX(-8deg); animation: cutinIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.cutin__icon { --pi: 96px; transform: skewX(8deg); box-shadow: 0 0 0 4px #fff, 0 0 24px #ffde59; flex-shrink: 0; }
+.cutin__text { transform: skewX(8deg); font-size: clamp(26px, 7vw, 54px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 #000, 0 0 18px #ffde59; letter-spacing: 0.04em; }
+@keyframes cutinIn { from { opacity: 0; transform: translateX(110%) skewX(-8deg); } to { opacity: 1; transform: skewX(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .cutin__item { animation: none; } }
