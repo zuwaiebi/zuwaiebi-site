@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8">
+        <title>ナイト呪文探索ツール</title>
+        <meta name="description" content="デュエルマスターズ キューブドラフト用 ナイト呪文探索ツール">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="color-scheme" content="dark">
+        <meta name="theme-color" content="#0e1116">
+        <link rel="stylesheet" href="cube.css">
+        <link rel="stylesheet" href="knights.css">
+    </head>
+    <body>
+        <div class="page-shell">
+            <header class="cube-header">
+                <h1>ナイト呪文探索ツール</h1>
+                <nav>
+                    <a href="cube.html">キューブドラフトのページへ</a>
+                    <a href="../../index.html">トップに戻る</a>
+                </nav>
+            </header>
+
+            <section class="knights-machine">
+                <p class="knights-lead">スタートを押すと、下の一覧から異なる3枚がランダムに出ます。カードを押すと拡大します。</p>
+                <div class="knights-reels" id="knights-reels"></div>
+                <button type="button" class="knights-start" id="knights-start">スタート</button>
+                <p class="knights-message" id="knights-message" hidden></p>
+            </section>
+
+            <details class="knights-list">
+                <summary>出るカードの一覧（<span id="knights-count">0</span>枚）</summary>
+                <div class="knights-list-grid" id="knights-list-grid"></div>
+            </details>
+        </div>
+
+        <dialog class="knights-lightbox" id="knights-lightbox" aria-label="カードの拡大表示">
+            <img id="knights-lightbox-img" alt="">
+            <button type="button" class="knights-lightbox-close" aria-label="閉じる">×</button>
+        </dialog>
+
+        <script src="data/knights/knights_list.js"></script>
+        <script src="knights.js"></script>
+    </body>
+</html>

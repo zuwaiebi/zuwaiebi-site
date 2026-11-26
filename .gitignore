@@ -1,6 +1,9 @@
 # キューブのカードデータ・画像は管理画面(cube_admin)が本番サーバー上で直接
 # 読み書きする実データであり、gitでは追跡しない(cube_spec.md 6章参照)。
-contents/cube/data/
+contents/cube/data/*
+# ただしナイト呪文探索ツール(knights.html)の画像と一覧は管理画面と関係なく、
+# ページのコードと一緒に push/pull で本番へ届ける。
+!contents/cube/data/knights/
 #どす恋で使う画像を作るための作業フォルダであり、gitでは追跡しない。
 contents/dosukoi2/data/images/wip/
 # スーパー麻雀のBGMはGitHubに置かず、本番(スマホの~/site)へ直接コピーする。

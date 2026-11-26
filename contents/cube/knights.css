@@ -1,0 +1,98 @@
+/* ナイト呪文探索ツール(knights.html)。色・ヘッダー・ページ枠は cube.css のものを使う */
+
+button { font: inherit; }
+
+.knights-machine {
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+  padding: 22px 16px 26px;
+}
+.knights-lead { margin: 0; color: var(--muted); font-size: 0.9rem; text-align: center; line-height: 1.6; }
+
+/* リール(横に3つ) */
+.knights-reels {
+  display: grid;
+  grid-template-columns: repeat(var(--reels, 3), minmax(0, 1fr));
+  gap: clamp(8px, 2.4vw, 22px);
+  width: min(100%, calc(var(--reels, 3) * 250px));
+}
+/* 枠線は box-shadow で描く(border だと中の幅が縮んで、5:7 の画像と窓の高さがずれる) */
+.knights-reel {
+  position: relative; display: block; width: 100%; margin: 0; padding: 0; border: none;
+  aspect-ratio: 5 / 7; overflow: hidden; border-radius: 12px;
+  background: #08090c url(assets/card_back.webp) center / cover;
+  box-shadow: 0 0 0 2px var(--border), 0 8px 22px rgba(0,0,0,.45);
+  cursor: zoom-in;
+  transition: box-shadow .15s, transform .15s;
+}
+.knights-reel:disabled { cursor: default; }
+.knights-reel:not(:disabled):hover { box-shadow: 0 0 0 2px var(--accent), 0 10px 26px rgba(0,0,0,.5); transform: translateY(-3px); }
+.knights-reel:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.knights-strip { position: absolute; top: 0; left: 0; width: 100%; will-change: transform; }
+.knights-cell { width: 100%; aspect-ratio: 5 / 7; background: url(assets/card_back.webp) center / cover; }
+.knights-cell img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 回っている間だけ、上下を暗くしてドラムらしく見せる */
+.knights-reel::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.6), transparent 18%, transparent 82%, rgba(0,0,0,.6));
+  opacity: 0; transition: opacity .25s;
+}
+.knights-reel.is-spinning::after { opacity: 1; }
+.knights-reel.is-landed { animation: knights-land .7s ease-out; }
+@keyframes knights-land {
+  0%   { box-shadow: 0 0 0 3px var(--accent), 0 0 28px 8px rgba(77,181,247,.75); }
+  100% { box-shadow: 0 0 0 2px var(--border), 0 8px 22px rgba(0,0,0,.45); }
+}
+
+/* スタートボタン */
+.knights-start {
+  background: var(--accent); color: #06202c; border: none; border-radius: 999px;
+  padding: 12px 56px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.12em; cursor: pointer;
+  box-shadow: 0 4px 0 #2a7fb5;
+}
+.knights-start:hover:not(:disabled) { filter: brightness(1.08); }
+.knights-start:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #2a7fb5; }
+.knights-start:disabled { opacity: 0.55; cursor: default; }
+.knights-message { margin: 0; color: #ff9b8f; font-size: 0.9rem; }
+
+/* 出るカードの一覧(最初は閉じている) */
+.knights-list { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; }
+.knights-list > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; user-select: none; }
+.knights-list > summary:hover { color: var(--accent); }
+.knights-list-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px;
+  padding: 0 16px 16px;
+}
+.knights-list-item {
+  position: relative; display: block; width: 100%; margin: 0; padding: 0;
+  aspect-ratio: 5 / 7; overflow: hidden; border-radius: 8px; border: 1px solid var(--border);
+  background: url(assets/card_back.webp) center / cover; cursor: zoom-in;
+  transition: transform .12s ease;
+}
+.knights-list-item:hover { transform: translateY(-3px); border-color: var(--accent); }
+.knights-list-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.knights-list-item.is-missing { cursor: default; transform: none; border-color: var(--history-remove); }
+.knights-list-item.is-missing img { visibility: hidden; }
+.knights-list-item.is-missing::after {
+  content: '読み込めません'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.7); color: #fff; font-size: 0.75rem;
+}
+
+/* 拡大表示 */
+.knights-lightbox { padding: 0; border: none; background: transparent; overflow: visible; cursor: zoom-out; }
+.knights-lightbox::backdrop { background: rgba(0,0,0,.82); }
+.knights-lightbox img {
+  display: block; width: min(92vw, calc(88vh * 5 / 7), 650px); height: auto; aspect-ratio: 5 / 7;
+  object-fit: contain; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6);
+}
+.knights-lightbox-close {
+  position: fixed; top: 12px; right: 16px; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--border); background: rgba(20,23,29,.85); color: var(--text);
+  font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  body { padding: 16px; }
+  .knights-machine { padding: 18px 12px 22px; }
+  .knights-list-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+}

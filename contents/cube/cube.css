@@ -54,6 +54,7 @@ body { padding: 24px; }
   gap: 10px;
 }
 .cube-header h1 { margin: 0; font-size: clamp(1.4rem, 3vw, 2rem); }
+.cube-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .cube-header a { color: var(--muted); font-size: 0.85rem; text-decoration: none; }
 .cube-header a:hover { color: var(--accent); text-decoration: underline; }
 
