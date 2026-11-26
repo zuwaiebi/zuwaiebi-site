@@ -7,10 +7,15 @@
     const DIR = 'data/knights/';
     const REEL_COUNT = 3;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // この端末のブラウザに覚えるもの(使えない時は覚えないだけで、ほかは普通に動く)
+    const STORE_LAST = 'cubeKnights:last';   // { current: [3枚], previous: [3枚] | null }
+    const STORE_SOUND = 'cubeKnights:sound'; // 'on' | 'off'
 
     const $ = (sel) => document.querySelector(sel);
     const reelsEl = $('#knights-reels');
     const startBtn = $('#knights-start');
+    const restoreBtn = $('#knights-restore');
+    const soundBtn = $('#knights-sound');
     const messageEl = $('#knights-message');
     const gridEl = $('#knights-list-grid');
     const countEl = $('#knights-count');
@@ -24,8 +29,17 @@
     const pool = new Set(files);
     // { el, strip, file(今出ている画像), spinning }
     const reels = [];
+    // 今の結果の1つ前に出ていた3枚(「直前の結果に戻す」で出す)
+    let previous = null;
 
     const urlOf = (file) => DIR + encodeURIComponent(file);
+
+    function storeGet(key) {
+        try { return localStorage.getItem(key); } catch { return null; }
+    }
+    function storeSet(key, value) {
+        try { localStorage.setItem(key, value); } catch { /* 覚えられないだけ */ }
+    }
 
     function shuffle(list) {
         const a = list.slice();
@@ -48,6 +62,82 @@
         messageEl.textContent = text;
         messageEl.hidden = !text;
     }
+
+    // ---- 音(止まる時の「カコン」。音のファイルは使わず Web Audio で作る) ----
+    let soundOn = storeGet(STORE_SOUND) !== 'off';
+    let audioCtx = null;
+    let clickNoise = null;
+
+    // ブラウザは人が押した時でないと音を鳴らし始めないので、スタート・音ありを押した時に用意する
+    function unlockAudio() {
+        if (!soundOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try {
+            if (!audioCtx) audioCtx = new AC();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch {
+            audioCtx = null;
+        }
+    }
+
+    // 短いノイズの「カッ」と、音程がすぐ下がる「コン」を重ねる。index はリールの番号で、右ほど少し高い
+    function playStop(index) {
+        if (!soundOn || !audioCtx) return;
+        const ctx = audioCtx;
+        const t = ctx.currentTime + 0.005;
+        const out = ctx.createGain();
+        out.gain.value = 0.45;
+        out.connect(ctx.destination);
+
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        const freq = 330 * Math.pow(2, (index * 2) / 12); // 右へ全音ずつ高く
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.4, t + 0.12);
+        const oscGain = ctx.createGain();
+        oscGain.gain.setValueAtTime(0.0001, t);
+        oscGain.gain.exponentialRampToValueAtTime(1, t + 0.004);
+        oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        osc.connect(oscGain);
+        oscGain.connect(out);
+        osc.start(t);
+        osc.stop(t + 0.2);
+
+        if (!clickNoise) {
+            const len = Math.floor(ctx.sampleRate * 0.04);
+            clickNoise = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = clickNoise.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = clickNoise;
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.value = 3000;
+        band.Q.value = 1.5;
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.value = 0.9;
+        noise.connect(band);
+        band.connect(noiseGain);
+        noiseGain.connect(out);
+        noise.start(t);
+    }
+
+    function renderSoundBtn() {
+        soundBtn.textContent = soundOn ? '音：あり' : '音：なし';
+        soundBtn.setAttribute('aria-pressed', String(soundOn));
+    }
+    soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        storeSet(STORE_SOUND, soundOn ? 'on' : 'off');
+        renderSoundBtn();
+        if (soundOn) {
+            unlockAudio();
+            playStop(0); // どんな音か分かるように1回鳴らす
+        }
+    });
+    renderSoundBtn();
 
     // ---- 拡大表示 ----
     function openLightbox(file) {
@@ -109,24 +199,28 @@
             const seq = [reel.file];
             for (let k = 1; k < steps; k++) seq.push(randomFrom([seq[k - 1], finalFile]));
             seq.push(finalFile);
-            seq.push(randomFrom([finalFile])); // 止まる直前に少し行き過ぎた時に見える1枚
+            seq.push(randomFrom([finalFile])); // 止まる時に少し行き過ぎた所に見える1枚
 
             reel.spinning = true;
             reel.el.disabled = true;
             reel.el.classList.add('is-spinning');
             setStrip(reel, seq);
 
-            // 帯の高さ = 画像の枚数分なので、1枚分は帯の (100 / 枚数)%
+            // 帯の高さ = 画像の枚数分なので、1枚分は帯の (100 / 枚数)%。
+            // 90% の時点で、少し速さを残したまま止まる1枚を行き過ぎ、そこで跳ね返って戻る
             const per = 100 / seq.length;
             const at = (cells) => ({ transform: `translateY(${-per * cells}%)` });
+            const STOP_AT = reduceMotion ? 1 : 0.9;
             const frames = reduceMotion
                 ? [at(0), at(steps)]
                 : [
-                    { ...at(0), easing: 'cubic-bezier(.3, .05, .2, 1)' },
-                    { ...at(steps + 0.16), offset: 0.9, easing: 'ease-in-out' },
+                    { ...at(0), easing: 'cubic-bezier(.3, .05, .5, .9)' },
+                    { ...at(steps + 0.16), offset: STOP_AT, easing: 'ease-out' },
                     at(steps),
                 ];
             const anim = reel.strip.animate(frames, { duration, fill: 'forwards' });
+            // 跳ね返る瞬間に「カコン」。音が実際に出るまでの遅れ(数十ms)の分だけ早めに鳴らし始める
+            anim.ready.then(() => setTimeout(() => playStop(index), Math.max(0, duration * STOP_AT - 40)));
             anim.onfinish = () => {
                 // 帯を止まった1枚だけに戻してから動きを外す(同じ処理の中なので画面はちらつかない)
                 reel.file = finalFile;
@@ -141,14 +235,59 @@
         });
     }
 
+    // ---- 直前の結果 ----
+    const currentResult = () => reels.map((r) => r.file);
+
+    function isValidResult(list) {
+        return Array.isArray(list) && list.length === reels.length
+            && list.every((f) => typeof f === 'string' && pool.has(f))
+            && new Set(list).size === list.length;
+    }
+
+    function saveResults() {
+        storeSet(STORE_LAST, JSON.stringify({ current: currentResult(), previous }));
+    }
+
+    function updateRestoreBtn() {
+        restoreBtn.disabled = reels.some((r) => r.spinning) || !isValidResult(previous);
+    }
+
+    // 回さずに、1つ前に出ていた3枚にする。今の3枚が「直前の結果」になるので、もう一度押すと戻る
+    function restore() {
+        if (reels.some((r) => r.spinning) || !isValidResult(previous)) return;
+        const before = currentResult();
+        reels.forEach((reel, i) => {
+            reel.file = previous[i];
+            setStrip(reel, [reel.file]);
+            flash(reel.el);
+        });
+        previous = before;
+        saveResults();
+        updateRestoreBtn();
+    }
+
+    // ページを開き直した時も、開き直す前に出ていた3枚に戻せるようにする
+    function loadPrevious() {
+        let saved = null;
+        try { saved = JSON.parse(storeGet(STORE_LAST) || 'null'); } catch { saved = null; }
+        const last = saved && saved.current;
+        if (isValidResult(last) && last.some((f, i) => f !== reels[i].file)) previous = last;
+    }
+
     async function spin() {
         if (reels.some((r) => r.spinning) || pool.size === 0) return;
+        unlockAudio();
+        const before = currentResult();
         startBtn.disabled = true;
         startBtn.textContent = '回転中…';
+        restoreBtn.disabled = true;
         const picks = shuffle([...pool]);
         await Promise.all(reels.map((reel, i) => spinReel(reel, i, picks[i] ?? randomFrom([]))));
+        previous = before;
+        saveResults();
         startBtn.disabled = pool.size === 0;
         startBtn.textContent = 'スタート';
+        updateRestoreBtn();
     }
 
     // ---- 一覧 ----
@@ -182,16 +321,21 @@
         }
         if (pool.size === 0) {
             startBtn.disabled = true;
+            updateRestoreBtn();
             showMessage('画像を読み込めませんでした。');
             return;
         }
         // 止まっているリールに出ていたら、ほかのリールに出ていない1枚に替える
+        let changed = false;
         for (const reel of reels) {
             if (reel.file === file && !reel.spinning) {
                 reel.file = randomFrom(reels.map((r) => r.file));
                 setStrip(reel, [reel.file]);
+                changed = true;
             }
         }
+        if (changed) saveResults();
+        updateRestoreBtn();
     }
 
     function preload() {
@@ -212,6 +356,10 @@
     }
     buildList();
     buildReels();
+    loadPrevious();
+    saveResults();
+    updateRestoreBtn();
     preload();
     startBtn.addEventListener('click', spin);
+    restoreBtn.addEventListener('click', restore);
 })();

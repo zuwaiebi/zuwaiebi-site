@@ -1,6 +1,7 @@
 /* ナイト呪文探索ツール(knights.html)。色・ヘッダー・ページ枠は cube.css のものを使う */
 
-button { font: inherit; }
+/* スマホで押した時の四角いハイライトは出さない(押した結果は枠の光り方などで分かる) */
+button { font: inherit; -webkit-tap-highlight-color: transparent; }
 
 .knights-machine {
   display: flex; flex-direction: column; align-items: center; gap: 18px;
@@ -53,6 +54,15 @@ button { font: inherit; }
 .knights-start:hover:not(:disabled) { filter: brightness(1.08); }
 .knights-start:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #2a7fb5; }
 .knights-start:disabled { opacity: 0.55; cursor: default; }
+/* 直前の結果に戻す・音のあり/なし */
+.knights-subcontrols { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin-top: -4px; }
+.knights-sub {
+  background: transparent; border: 1px solid var(--border); color: var(--muted);
+  border-radius: 999px; padding: 6px 16px; font-size: 0.85rem; cursor: pointer;
+}
+.knights-sub:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.knights-sub:disabled { opacity: 0.4; cursor: default; }
+.knights-sub[aria-pressed="false"] { color: #8a8f98; border-style: dashed; }
 .knights-message { margin: 0; color: #ff9b8f; font-size: 0.9rem; }
 
 /* 出るカードの一覧(最初は閉じている) */
