@@ -8,6 +8,8 @@
     power: '#0070C0', full: '#FF0000', plus: '#00B050', event: '#FFC000', happening: '#7030A0', random: '#5f6b7a', deleted: '#8a8f98', quest: '#8C6A3F',
   };
   const IMG_DIR = 'data/card_img/';
+  // wiki に記事があるカードのタイプ（デッキの「ランダム」「削除されたカード」は除く）
+  const WIKI_TYPES = new Set(['power', 'full', 'event', 'happening', 'happeningPower', 'quest', 'plus']);
   // ミッションで解放していないCカード（カード一覧の locked）: イラストは鍵の絵、テキストはこの文にする
   const LOCKED_IMG = 'locked.webp';
   const LOCKED_TEXT = 'このカードはミッションを進めることで明かされる…';
@@ -154,6 +156,17 @@
       b.textContent = a.label;
       b.addEventListener('click', () => { hideDetail(); a.onClick(); });
       acts.appendChild(b);
+    }
+    // スーパー麻雀wiki のそのカードの記事（新しいタブ）。解放していない C カード・カードでないもの（デッキの「ランダム」など）には出さない
+    const def = DEFS.get(cid);
+    if (def && !o.locked && WIKI_TYPES.has(def.typeKey) && def.key) {
+      const wiki = document.createElement('a');
+      wiki.className = 'sub-button card-detail__wiki';
+      wiki.href = `super_mahjong_wiki.html?card=${encodeURIComponent(def.name)}`;
+      wiki.target = '_blank';
+      wiki.rel = 'noopener';
+      wiki.textContent = 'wikiで見る';
+      acts.appendChild(wiki);
     }
     const close = document.createElement('button');
     close.className = 'sub-button';

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スーパー麻雀wiki</title>
+<meta name="description" content="オンライン対戦麻雀「スーパー麻雀」と、その前身の紙のカードゲームのカードをまとめた wiki">
+<link rel="icon" href="data/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@500;700&family=Yusei+Magic&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!-- カードの見た目はゲームと同じ（super_mahjong.css）。wiki の画面は super_mahjong_wiki.css -->
+<link rel="stylesheet" href="super_mahjong.css">
+<link rel="stylesheet" href="super_mahjong_wiki.css">
+</head>
+<body class="wiki">
+  <header class="w-head">
+    <button type="button" id="w-menu-btn" class="w-menu-btn" aria-label="メニュー">☰</button>
+    <a class="w-logo" href="super_mahjong_wiki.html" data-nav>スーパー麻雀<span>wiki</span></a>
+    <form id="w-search" class="w-search" role="search">
+      <input id="w-q" type="search" placeholder="カード名・テキストで検索" aria-label="検索" autocomplete="off">
+      <button type="submit" aria-label="検索する">検索</button>
+    </form>
+    <a class="w-gamelink" href="super_mahjong.html" target="_blank" rel="noopener">ゲームを遊ぶ</a>
+  </header>
+  <p id="w-status" class="w-status" hidden></p>
+  <div class="w-body">
+    <aside id="w-side" class="w-side"></aside>
+    <main id="w-main" class="w-main"><p class="w-muted">読み込んでいます…</p></main>
+  </div>
+  <footer class="w-foot">
+    <p>スーパー麻雀wiki ・ <a href="super_mahjong.html" target="_blank" rel="noopener">スーパー麻雀</a> ・ <a href="../../index.html">ずわいえびのホームページ</a></p>
+  </footer>
+
+  <!-- 未解放の C カードの記事を開く前の確かめ -->
+  <div id="w-gate" class="overlay w-modal" hidden>
+    <div class="w-modal__box" role="dialog" aria-modal="true" aria-labelledby="w-gate-h">
+      <h2 id="w-gate-h">まだ解放していないカードです</h2>
+      <p>この記事のカードは、ゲームのミッションを進めることで明かされる C カードで、まだ解放していません。記事にはカードのテキストなどが載っています。</p>
+      <p><b>本当に閲覧しますか？</b></p>
+      <div class="w-modal__btns"><button type="button" id="w-gate-back" class="sub-button w-btn">戻る</button><button type="button" id="w-gate-ok" class="main-button w-btn-main">閲覧する</button></div>
+    </div>
+  </div>
+  <!-- 編集用のパスワード -->
+  <div id="w-auth" class="overlay w-modal" hidden>
+    <form id="w-auth-form" class="w-modal__box" role="dialog" aria-modal="true" aria-labelledby="w-auth-h">
+      <h2 id="w-auth-h">編集用のパスワード</h2>
+      <p class="w-small">解説などを編集するには、編集用のパスワードが要ります。このタブを閉じるまで覚えます。</p>
+      <input type="password" id="w-auth-pass" autocomplete="current-password" aria-label="パスワード">
+      <p id="w-auth-msg" class="w-auth-msg" role="status"></p>
+      <div class="w-modal__btns"><button type="button" id="w-auth-cancel" class="sub-button w-btn">やめる</button><button type="submit" class="main-button w-btn-main">確かめる</button></div>
+    </form>
+  </div>
+  <div id="w-toast" class="toast" role="status" hidden></div>
+
+  <script src="js/smw_boot.js"></script>
+  <script src="js/sm_cards_data.js"></script>
+  <script src="js/sm_achievements_data.js"></script>
+  <script src="js/sm_missions_data.js"></script>
+  <script src="js/sm_cards.js"></script>
+  <script src="js/sm_icons.js"></script>
+  <script src="js/sm_achievements.js"></script>
+  <script src="js/sm_missions.js"></script>
+  <script src="js/smw_net.js"></script>
+  <script src="js/smw_markup.js"></script>
+  <script src="js/smw_main.js"></script>
+  <script src="js/smw_page.js"></script>
+</body>
+</html>

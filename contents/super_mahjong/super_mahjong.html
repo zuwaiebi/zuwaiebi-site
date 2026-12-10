@@ -25,7 +25,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 1.07</p>
+      <p class="version-label">ver 1.08</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -167,6 +167,10 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 1.08</h3>
+          <ul>
+            <li>カード一覧タブとカードの詳細（「wikiで見る」）から、スーパー麻雀wiki（カードの解説・評価・コメント）を開けるようにしました。</li>
+          </ul>
           <h3>ver 1.07</h3>
           <ul>
             <li>一人で遊ぶ「エンドレスモード（β版）」を追加しました（ミッションタブの「エンドレス」から）。ドラフトでデッキを作り、自分が飛ぶまで対局を続けます。局の間にデッキへカードを足したり抜いたりでき、中断して後から続きを遊べます。終えた局の数をエンドレスランキングに登録できます。</li>
@@ -325,6 +329,7 @@
       <div class="tab-panel" data-panel="cards" hidden>
         <section class="lobby-box">
           <h2>カード一覧 <span id="cardlist-count" class="cardlist-count"></span></h2>
+          <p class="cardlist-wiki"><a href="super_mahjong_wiki.html" target="_blank" rel="noopener">スーパー麻雀wiki（カードの解説・評価・コメント）</a></p>
           <input id="cardlist-q" class="cardlist-q" type="text" enterkeyhint="search" placeholder="カード名・テキストで検索" autocomplete="off">
           <div id="cardlist-types" class="cardlist-types" role="group" aria-label="カードタイプで絞り込み"></div>
           <div id="cardlist-grid" class="cardlist-grid"></div>

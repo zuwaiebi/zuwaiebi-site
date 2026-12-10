@@ -1,0 +1,314 @@
+/* スーパー麻雀wiki（super_mahjong_wiki.html）。カードの見た目は super_mahjong.css のものを使い、ここでは wiki の画面だけを決める。
+   読み物なので、地は明るい紙の色にし、上の帯だけゲームの卓の緑にする */
+body.wiki {
+  --paper: #f7f3ea;
+  --paper-2: #efe8d8;
+  --line: #d9cfb8;
+  --text: #2a2a2a;
+  --sub: #6b6457;
+  --link: #0b5c9e;
+  --head: #1f5e3a;
+  height: auto; min-height: 100%;
+  background: var(--paper); color: var(--text);
+  /* 本文は少し太く（ユーザー指定 2026-12-10）: Windows の游ゴシックの標準（Regular）は細くて読みにくいので、Noto Sans JP の Medium（500）を使う。
+     カードの文字（Yusei Magic・Dela Gothic One は太さが1種類）には影響しない */
+  font-family: "Noto Sans JP", "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; font-weight: 500;
+  font-size: 15px; line-height: 1.75;
+}
+body.wiki a { color: var(--link); }
+body.wiki a:visited { color: #5a3d8f; }
+/* ルールごとのテーマカラー（ユーザー指定 2026-12-10）: 基本ルール=赤・かじゅある（カジュアル）=青・オンライン=黄。
+   版ごとに区切る所（記事の版・版のボタン・一覧のタブとバッジ・横のメニュー）はこの配色にする。
+   要素に data-ed="kihon|casual|online"（バッジは w-edb--〇〇）を付けると、中で --ed（濃い色）・--ed-mid（中くらいの色）・--ed-soft（薄い地）・--ed-ink（濃い色の上の文字）が使える */
+body.wiki { --ed: var(--head); --ed-soft: var(--paper-2); --ed-mid: var(--paper-2); --ed-ink: #fff; }
+body.wiki [data-ed="kihon"], body.wiki .w-edb--kihon { --ed: #c62828; --ed-soft: #fbe6e3; --ed-mid: #de6f6a; --ed-ink: #fff; }
+body.wiki [data-ed="casual"], body.wiki .w-edb--casual { --ed: #1e63c4; --ed-soft: #e2edfb; --ed-mid: #5b92dc; --ed-ink: #fff; }
+body.wiki [data-ed="online"], body.wiki .w-edb--online { --ed: #f2c200; --ed-soft: #fff5c4; --ed-mid: #f8d64a; --ed-ink: #2b2200; }
+.w-muted { color: var(--sub); }
+.w-small { font-size: 13px; }
+.w-error { color: #b3261e; font-weight: 700; }
+.w-note { margin: 6px 0 0; font-size: 13px; color: var(--sub); }
+
+/* ---------- 上の帯 ---------- */
+.w-head {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, var(--felt), var(--felt-dark)); color: #fff;
+  box-shadow: 0 2px 6px #0003;
+}
+body.wiki .w-logo { font-family: "Dela Gothic One", sans-serif; font-size: 22px; color: #ffd92e; text-decoration: none; letter-spacing: 0.04em; white-space: nowrap; text-shadow: 0 2px 0 #0006; }
+/* 訪問済みのリンクの色（紫）に負けないように（「スーパー麻雀」は黄色。ユーザー指定） */
+body.wiki a.w-logo:visited { color: #ffd92e; }
+.w-logo span { margin-left: 2px; font-size: 0.8em; color: #fff; }
+.w-search { display: flex; flex: 1 1 260px; max-width: 520px; }
+.w-search input { flex: 1; min-width: 0; padding: 6px 10px; border: none; border-radius: 6px 0 0 6px; font: inherit; font-size: 15px; }
+.w-search button { padding: 6px 14px; border: none; border-radius: 0 6px 6px 0; background: var(--accent); color: #2b1a00; font-weight: 700; }
+/* 「ゲームを遊ぶ」はボタンにして目立たせる（ユーザー指定 2026-12-10）。帯の緑の上で白地・緑の文字、右端に寄せる */
+body.wiki .w-gamelink, body.wiki a.w-gamelink:visited {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 7px 18px;
+  border-radius: 999px; background: #fff; color: var(--head);
+  font-size: 15px; font-weight: 700; line-height: 1.4; white-space: nowrap; text-decoration: none;
+  box-shadow: 0 2px 0 #0005; transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
+}
+.w-gamelink::before { content: '▶'; font-size: 0.8em; color: #d9480f; }
+body.wiki .w-gamelink:hover { background: #fff6d6; transform: translateY(-1px); box-shadow: 0 3px 0 #0005; }
+body.wiki .w-gamelink:active { transform: translateY(1px); box-shadow: 0 1px 0 #0005; }
+body.wiki .w-gamelink:focus-visible { outline: 3px solid #ffd92e; outline-offset: 2px; }
+.w-menu-btn { display: none; padding: 2px 10px; border: 1px solid #fff6; border-radius: 6px; background: transparent; color: #fff; font-size: 20px; line-height: 1.4; }
+.w-status { margin: 0; padding: 6px 16px; background: #fff3cd; color: #6b4e00; font-size: 13px; text-align: center; }
+
+/* ---------- 本体 ---------- */
+.w-body { display: flex; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; align-items: flex-start; }
+.w-side { flex: 0 0 210px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; font-size: 14px; }
+.w-side h2 { margin: 16px 0 4px; font-size: 13px; color: var(--sub); border-bottom: 1px solid var(--line); }
+.w-side h2:first-child { margin-top: 0; }
+.w-side ul { margin: 0; padding-left: 1.1em; }
+.w-side li { margin: 2px 0; }
+.w-side .w-sidegrp + .w-sidegrp { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.w-main { flex: 1; min-width: 0; }
+.w-foot { padding: 16px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--sub); }
+
+.w-title { margin: 0 0 12px; font-size: 26px; line-height: 1.4; overflow-wrap: anywhere; }   /* 名前がとても長いカードも全文を折り返して出す */
+.w-lead { margin: 0 0 16px; }
+.w-box { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; }
+.w-box h2 { margin: 0 0 8px; font-size: 17px; }
+.w-topgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 16px; }
+.w-links { margin: 0 0 8px; padding-left: 1.2em; }
+.w-links small { color: var(--sub); }
+.w-today { border-left: 6px solid var(--ed); }
+.w-today h2 small { margin-left: 6px; font-size: 13px; font-weight: 400; }
+body.wiki .w-today__card { display: flex; gap: 16px; align-items: flex-start; color: var(--text); text-decoration: none; }
+.w-today__img { flex: none; display: flex; align-items: center; justify-content: center; width: min(200px, 38vw); aspect-ratio: 573 / 803; overflow: hidden; background: var(--paper-2); border-radius: 6px; box-shadow: 0 2px 6px #0003; }
+.w-today__img img { width: 100%; height: 100%; object-fit: contain; }
+.w-today__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.w-today__name { font-size: 20px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.w-today__card:hover .w-today__name { text-decoration: underline; }
+.w-today__ed { display: inline-block; padding: 0 10px; border-radius: 12px; background: var(--ed); color: var(--ed-ink); font-size: 12px; font-weight: 700; }
+.w-today__meta { font-size: 13px; color: var(--sub); }
+.w-today__rate { font-size: 14px; }
+.w-today__text { font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.w-today__note { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.w-today__note h3 { margin: 0 0 4px; font-size: 15px; }
+.w-topimg { margin: 0 0 16px; }
+.w-topimg img { display: block; width: auto; max-width: min(100%, 320px); height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.w-feed { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.w-feed li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.w-feed li:last-child { border-bottom: none; }
+.w-feed__text { color: var(--sub); }
+.w-about ul { margin: 0; padding-left: 1.2em; font-size: 14px; }
+
+/* ---------- 一覧 ---------- */
+.w-filter { margin-bottom: 8px; }
+.w-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.w-tabs button { padding: 4px 14px; border: 2px solid var(--ed); border-radius: 16px; background: #fffdf8; color: var(--text); }
+.w-tabs button.is-on { background: var(--ed); border-color: var(--ed); color: var(--ed-ink); font-weight: 700; }
+.w-filter__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.w-filter__row input { flex: 1 1 220px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.w-filter__row select { padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; font-size: 14px; max-width: 100%; }
+.w-btn, body.wiki .sub-button.w-btn { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); font-size: 14px; }
+.w-btn-main { padding: 6px 16px; border: none; border-radius: 6px; font-weight: 700; }
+.w-tablewrap { overflow-x: auto; }
+.w-list { width: 100%; border-collapse: collapse; font-size: 14px; background: #fffdf8; }
+.w-list th { position: sticky; top: 0; background: var(--paper-2); text-align: left; padding: 4px 8px; font-size: 13px; white-space: nowrap; }
+.w-list td { padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.w-list tr:hover td { background: #fff7e0; }
+.w-eds { white-space: nowrap; }
+.w-edb { display: inline-block; width: 1.5em; margin-right: 2px; border-radius: 3px; text-align: center; font-size: 12px; font-weight: 700; background: var(--ed); color: var(--ed-ink); }
+.w-edb.is-off { background: transparent; color: #c9bfa8; }
+.w-types { color: var(--sub); }
+.w-star { color: #c77700; font-weight: 700; white-space: nowrap; }
+.w-cc { font-size: 12px; color: var(--sub); white-space: nowrap; }
+.w-lock { margin-right: 2px; }
+.w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+body.wiki .w-grid__item { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; color: var(--text); text-decoration: none; font-size: 13px; line-height: 1.4; }
+.w-grid__item:hover { border-color: var(--head); }
+.w-grid__img { display: flex; align-items: center; justify-content: center; aspect-ratio: 573 / 803; overflow: hidden; background: var(--paper-2); border-radius: 4px; }
+.w-grid__img img { width: 100%; height: 100%; object-fit: contain; }
+.w-grid__name { font-weight: 700; overflow-wrap: anywhere; }
+/* 一覧の長い名前は3行まで（全文は title・記事のページ） */
+.w-clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.w-feed a, .w-links a, .w-twin a { overflow-wrap: anywhere; }
+.w-noimg { font-family: sans-serif; font-weight: 700; color: #a59e8c; font-size: 13px; letter-spacing: 0.05em; }
+
+/* ---------- 記事 ---------- */
+.w-ruby { margin: 0; font-size: 13px; color: var(--sub); }
+.w-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+.w-jump a { padding: 1px 12px; border: 2px solid var(--ed); border-radius: 14px; background: var(--ed-soft); font-size: 13px; text-decoration: none; }
+body.wiki .w-jump a, body.wiki .w-jump a:visited { color: var(--text); }
+/* 版ごとの区切り（基本ルール=赤・かじゅある=青・オンライン=黄）: 見出し・評価の帯・カードの表の色 */
+.w-ed > .w-part__h { border-left-color: var(--ed); border-bottom: 2px solid var(--ed); background: var(--ed-soft); }
+.w-ed .w-rate { border-left: 4px solid var(--ed); background: var(--ed-soft); }
+.w-ed .w-cardtable th { background: var(--ed-soft); }
+.w-ed .w-cardtable th, .w-ed .w-cardtable td { border-color: color-mix(in srgb, var(--ed) 50%, var(--line)); }
+.w-side li[data-ed] > a { display: inline-block; padding-left: 6px; border-left: 4px solid var(--ed); }
+.w-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+/* タグは記事の一番下（編集できる） */
+.w-tagpart { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); }
+.w-tagpart .w-tags { margin: 4px 0 0; }
+.w-tags a { padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; text-decoration: none; color: var(--sub) !important; background: #fffdf8; }
+.w-part { margin: 0 0 20px; scroll-margin-top: 64px; }
+.w-part__h { margin: 0 0 8px; padding: 2px 0 2px 10px; border-left: 6px solid var(--head); border-bottom: 1px solid var(--line); font-size: 19px; }
+.w-sets-inline { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--sub); }
+.w-ed__cards { display: flex; flex-direction: column; gap: 12px; }
+.w-ed__cards--online { gap: 16px; }
+.w-card { display: flex; gap: 16px; align-items: flex-start; }
+/* カードの画像（紙の版）とオンライン版のカードは同じ大きさ（--wcard。ユーザー指定） */
+.w-card { --wcard: min(260px, 70vw); }
+.w-card__img { flex: 0 0 auto; width: var(--wcard); }
+.w-card__img img { width: 100%; height: auto; display: block; border-radius: 4px; box-shadow: 0 2px 6px #0003; background: #fff; }
+.w-card__img--none { display: flex; align-items: center; justify-content: center; aspect-ratio: 573 / 803; border: 1px dashed var(--line); border-radius: 4px; background: var(--paper-2); }
+/* 別のイラストがあるカード: 横に並べてスライドで切り替える（smw_page.js の slides） */
+.w-slides__view { position: relative; }
+.w-slides__track {
+  display: flex; align-items: flex-start;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-radius: 4px; box-shadow: 0 2px 6px #0003; background: #fff;
+}
+.w-slides__track::-webkit-scrollbar { display: none; }
+.w-slides__track:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.w-slides__track.is-drag { scroll-snap-type: none; cursor: grabbing; }
+.w-slides__item { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.w-card__img .w-slides__item img { border-radius: 0; box-shadow: none; -webkit-user-drag: none; user-select: none; }
+.w-slides__btn {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%;
+  background: #000a; color: #fff; font-size: 22px; line-height: 30px; cursor: pointer;
+  transition: opacity 0.15s;
+}
+.w-slides__btn--prev { left: 4px; }
+.w-slides__btn--next { right: 4px; }
+.w-slides__btn:disabled { opacity: 0; pointer-events: none; }
+.w-slides__btn:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 5px var(--link); }
+.w-slides__bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
+.w-slides__dots { display: flex; gap: 2px; }
+/* 押せる所は大きく、見える点は小さく */
+.w-slides__dot { width: 22px; height: 22px; padding: 0; border: none; background: transparent; cursor: pointer; }
+.w-slides__dot::before { content: ""; display: block; width: 10px; height: 10px; margin: 6px; border: 1px solid var(--sub); border-radius: 50%; box-sizing: border-box; }
+.w-slides__dot[aria-current]::before { border-color: var(--head); background: var(--head); }
+.w-slides__count { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+/* カード情報の表（右）と、その下の注釈の帯 */
+.w-card__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.w-cardtable { width: 100%; border-collapse: collapse; background: #fffdf8; font-size: 14px; }
+.w-flavor { color: var(--sub); font-style: italic; }
+.w-cardnotes { display: flex; flex-direction: column; gap: 4px; }
+.w-cardnote { padding: 5px 10px; border-left: 5px solid var(--ed); border-radius: 0 4px 4px 0; background: var(--ed-soft); font-size: 13px; line-height: 1.6; }
+/* 「解放前⇒…」「覚醒後⇒…」などは、版の色の薄めのベタ塗りに白い文字（ユーザー指定。黄色の地でも読めるように細い影を付ける） */
+.w-cardnote--change { background: var(--ed-mid); color: #fff; text-shadow: 0 1px 2px #0008; }
+.w-ed[data-ed="online"] .w-cardnote--change { text-shadow: 0 0 2px #000b, 0 1px 2px #000b; }   /* 黄色の地は白がとくに読みにくいので影を濃く */
+/* 「※デッキ構築戦禁止カード」などの制限は、版の色の濃いベタ塗りで目立たせる */
+.w-cardnote--rule { background: var(--ed); color: var(--ed-ink); font-weight: 700; }
+body.wiki .w-cardnote--change a, body.wiki .w-cardnote--change a:visited, body.wiki .w-cardnote--rule a, body.wiki .w-cardnote--rule a:visited { color: inherit; }
+.w-cardtable th { width: 5.5em; padding: 6px 8px; background: var(--paper-2); text-align: left; font-weight: 700; vertical-align: top; white-space: nowrap; border: 1px solid var(--line); }
+.w-cardtable td { padding: 6px 10px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.w-online { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.w-online .card--full { --cw: var(--wcard); }
+
+.w-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0; padding: 6px 10px; border-radius: 6px; background: var(--paper-2); font-size: 14px; }
+.w-rate:empty { display: none; }
+.w-rate__label { font-weight: 700; }
+.w-rate__avg { color: #c77700; font-weight: 700; }
+.w-rate__avg small { color: var(--sub); font-weight: 400; }
+.w-stars { display: inline-flex; }
+.w-starbtn { padding: 0 2px; border: none; background: none; color: #c9bfa8; font-size: 22px; line-height: 1; }
+.w-starbtn.is-on { color: #f0a400; }
+.w-stars:hover .w-starbtn { color: #f0a400; }
+.w-stars .w-starbtn:hover ~ .w-starbtn { color: #c9bfa8; }
+.w-linkbtn { padding: 0; border: none; background: none; color: var(--link); font-size: 13px; text-decoration: underline; }
+
+.w-sec { margin-top: 12px; scroll-margin-top: 64px; }
+.w-sec__head { display: flex; align-items: baseline; gap: 10px; }
+.w-sec__head .w-part__h { flex: 1; }
+.w-sec__h { margin: 0 0 4px; font-size: 16px; }
+.w-editbtn { padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: #fffdf8; color: var(--sub); font-size: 12px; }
+.w-editbtn:hover { color: var(--link); border-color: var(--link); }
+.w-sec.is-editing .w-editbtn { visibility: hidden; }
+.w-text { overflow-wrap: anywhere; }   /* 名前の長いカードへのリンク（《…》）が横にはみ出さない */
+.w-text p { margin: 0 0 0.8em; }
+.w-text ul { margin: 0 0 0.8em; padding-left: 1.3em; }
+.w-text blockquote { margin: 0 0 0.8em; padding: 4px 12px; border-left: 4px solid var(--line); color: var(--sub); }
+.w-text h4 { margin: 1em 0 0.4em; font-size: 15px; }
+.w-text hr { border: none; border-top: 1px solid var(--line); }
+.w-table { border-collapse: collapse; margin: 0 0 0.8em; font-size: 14px; }
+.w-table td { padding: 3px 8px; border: 1px solid var(--line); background: #fffdf8; }
+.w-img { max-width: 100%; height: auto; }
+.w-nolink { color: var(--text); }
+.w-empty { margin: 0; font-size: 14px; }
+.w-ai { display: inline-block; margin: 0; padding: 0 8px; border-radius: 10px; background: #e8eef8; color: #3c5a85; font-size: 11px; }
+
+.w-editor { display: flex; flex-direction: column; gap: 6px; }
+.w-editor__text { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+.w-editor__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.w-editor__btns { display: flex; gap: 8px; }
+.w-editor__count.is-over { color: #b3261e; font-weight: 700; }
+.w-editor__preview { padding: 8px 12px; border: 1px dashed var(--line); border-radius: 6px; background: #fffdf8; }
+.w-editor__preview-h { margin-top: 4px; }
+.w-editor__conflict { padding: 8px 12px; border: 1px solid #e0a800; border-radius: 6px; background: #fff8e1; font-size: 14px; }
+.w-editor__cur { margin-top: 6px; padding: 6px 10px; background: #fff; border-radius: 4px; }
+.w-editor__help summary { cursor: pointer; font-size: 13px; color: var(--sub); }
+.w-editor__help ul { margin: 4px 0; padding-left: 1.3em; }
+
+/* ---------- コメント ---------- */
+.w-clist { margin: 0 0 12px; padding: 0; list-style: none; }
+.w-c { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.w-c.is-mine .w-c__name::after { content: '（あなた）'; font-weight: 400; font-size: 12px; color: var(--sub); }
+.w-c__icon { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--paper-2); }
+.w-c__icon img { width: 100%; height: 100%; object-fit: cover; }
+.w-c__box { flex: 1; min-width: 0; }
+.w-c__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+.w-c__text { overflow-wrap: anywhere; }
+.w-cform { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; }
+.w-cform__me { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.w-cform textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; resize: vertical; }
+.w-cform__foot { display: flex; align-items: center; justify-content: space-between; }
+.w-oldc { margin-top: 12px; }
+/* エラッタ前の旧版のカード（カード解説の下に畳んで載せる） */
+.w-oldver { margin: 10px 0; border: 1px solid var(--ed-mid); border-radius: 6px; background: #fff; }
+.w-oldver > summary { cursor: pointer; padding: 6px 12px; font-weight: 700; background: var(--ed-soft); border-radius: 6px; }
+.w-oldver[open] > summary { border-radius: 6px 6px 0 0; border-bottom: 1px solid var(--ed-mid); }
+.w-oldver__body { padding: 12px; }
+.w-oldc summary { cursor: pointer; color: var(--sub); }
+.w-clist--old .w-c { padding-left: 4px; }
+
+/* ---------- 旧wikiのページ ---------- */
+.w-html { overflow-x: auto; }
+.w-html h3 { margin: 1.2em 0 0.4em; padding: 2px 0 2px 10px; border-left: 6px solid var(--head); border-bottom: 1px solid var(--line); font-size: 18px; }
+.w-html h4 { margin: 1em 0 0.4em; font-size: 16px; }
+.w-html table { border-collapse: collapse; margin: 0.5em 0; font-size: 14px; }
+.w-html td, .w-html th { padding: 3px 8px; border: 1px solid var(--line); }
+.w-html img { max-width: min(100%, 560px); height: auto; }
+/* ページの「代表例」などのカードの画像（作り直したもの。build-wiki.mjs が旧wikiのスクショと入れ替える） */
+.w-html img.w-cardimg { display: block; width: min(240px, 70vw); margin: 0.5em 0; border-radius: 4px; box-shadow: 0 2px 6px #0003; background: #fff; }
+/* 旧wikiで小さく出していた画像（元の HTML の width。取り込みで大きさの指定を落としたので、ここで合わせる） */
+img[src$="/4CzXgMQzri.png"] { width: 16px; vertical-align: -2px; }   /* 曖昧さ回避の矢印（ドラゴン・四字熟語） */
+img[src$="/vTA1lcryAD-s.png"] { width: 40px; float: left; margin: 0 8px 4px 0; }   /* 書きかけの記事の印（有頂天） */
+
+/* ---------- 確かめ・パスワード ---------- */
+.w-modal { z-index: 60; }
+.w-modal__box { width: min(440px, 100%); padding: 20px; border-radius: 10px; background: #fffdf8; color: var(--text); box-shadow: 0 8px 24px #0006; }
+.w-modal__box h2 { margin: 0 0 8px; font-size: 18px; }
+.w-modal__box p { margin: 0 0 8px; }
+.w-modal__box input[type="password"] { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.w-modal__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.w-auth-msg { min-height: 1.5em; margin: 4px 0 0; font-size: 13px; color: #b3261e; }
+
+/* ---------- スマホ ---------- */
+@media (max-width: 799px) {
+  .w-menu-btn { display: block; }
+  .w-body { display: block; padding: 12px 10px 32px; }
+  .w-side { display: none; }
+  body.is-menu .w-side {
+    display: block; position: fixed; inset: 0; z-index: 40; max-height: none; top: 0;
+    padding: 16px calc(100vw - min(280px, 80vw)) 16px 16px; background: #0007;   /* メニューは左側に出す（右側は暗くしたままで、押すと閉じる） */
+  }
+  body.is-menu .w-side nav { height: 100%; overflow-y: auto; padding: 12px; background: var(--paper); border-radius: 8px; }
+  .w-head { gap: 8px; }
+  body.wiki .w-logo { font-size: 18px; }
+  body.wiki .w-gamelink, body.wiki a.w-gamelink:visited { padding: 6px 12px; font-size: 13px; }   /* 1行目（☰・ロゴ・ボタン）に収める */
+  .w-search { order: 3; flex-basis: 100%; max-width: none; }
+  .w-card { flex-direction: column; }
+  .w-cardtable { width: 100%; }
+  .w-hide-sm { display: none; }
+  .w-title { font-size: 22px; }
+}

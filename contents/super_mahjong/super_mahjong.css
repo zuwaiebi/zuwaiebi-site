@@ -1080,6 +1080,9 @@ input[type=text], input[type=number], select {
 /* ---------- カード一覧 ---------- */
 .cardlist-count { margin-left: 6px; font-size: 15px; color: #b5651d; }
 .cardlist-q { width: 100%; }
+.cardlist-wiki { margin: -4px 0 8px; font-size: 13px; }
+.cardlist-wiki a { color: #0b5c9e; }
+.card-detail__actions a.sub-button { display: inline-block; text-decoration: none; }
 .cardlist-types { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
 .cardlist-type {
   display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px;
