@@ -10,3 +10,6 @@ contents/dosukoi2/data/images/wip/
 contents/super_mahjong/data/bgm/
 # スーパー麻雀のメモ（長い指示や仕様の下書きをtxtで渡すための場所）は、gitでは追跡しない。
 contents/super_mahjong/memo/
+# フレーバークイズの材料（公式カード検索から取ったページと原寸の画像。約2GB）は、取り直せるので git では追跡しない。
+contents/dmflavor_quiz/tools/cache/
+__pycache__/

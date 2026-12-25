@@ -1,0 +1,568 @@
+/* フレーバークイズ。色・帯・丸などは、本物のカードの枠から取っている */
+
+:root {
+  --ink: #231816;      /* カードの黒枠の色。画像の枠とつながって見えるように、ぴったり合わせてある */
+  --mat: #cfd9d6;
+  --paper: #fbfaf7;
+  --soft: #55494a;     /* 補足の文字 */
+
+  /* 文明の色 */
+  --light: #ffe13a;
+  --water: #3fb4ee;
+  --dark: #aaa3b8;
+  --fire: #f4594a;
+  --nature: #4cbf56;
+  --zero: #f2f0ec;
+
+  --gothic: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+  --display: "Zen Kaku Gothic New", var(--gothic);
+  --number: "Saira Condensed", "Arial Narrow", var(--gothic);
+  --brush: "Yuji Syuku", "HGS行書体", "Hiragino Mincho ProN", serif;
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Shippori Mincho", "Noto Serif JP", serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--mat);
+  color: var(--ink);
+  font-family: var(--gothic);
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+main { flex: 1; }
+h1, h2, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+h1:focus, .card:focus { outline: none; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.screen {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+}
+
+/* ---------------------------------------------------------------- 画面の題（カードの名前の帯） */
+
+.namebar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.namebar__cost {
+  flex: none;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-right: -30px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--fire);
+  color: #fff;
+  font: 800 50px/1 var(--number);
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+}
+
+.namebar__plate {
+  flex: 1;
+  min-width: 0;
+  border: 4px solid var(--ink);
+  border-radius: 0 10px 0 0;
+  background: linear-gradient(90deg, var(--fire), #fff 24% 76%, var(--fire));
+  text-align: center;
+}
+
+.namebar__name {
+  padding: 4px 34px 6px;
+  font: 900 clamp(24px, 6.4vw, 42px)/1.25 var(--display);
+  letter-spacing: .02em;
+}
+
+.namebar__name--brush {
+  font-family: var(--brush);
+  font-weight: 400;
+  letter-spacing: .08em;
+}
+
+.namebar__race {
+  padding: 3px 34px 4px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.part { display: inline-block; }   /* 折り返すなら「／」の後で */
+
+.screen--walk .namebar__cost { background: var(--nature); }
+.screen--walk .namebar__plate { background: linear-gradient(90deg, var(--nature), #fff 24% 76%, var(--nature)); }
+.screen--result .namebar__cost { background: var(--water); }
+.screen--result .namebar__plate { background: linear-gradient(90deg, var(--water), #fff 24% 76%, var(--water)); }
+
+.subhead { font: 900 17px/1.5 var(--display); }
+
+/* ---------------------------------------------------------------- ボタン（カードの種別の帯） */
+
+.tab {
+  min-height: 52px;
+  padding: 8px 28px 9px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 3px 999px 999px 3px;
+  background: var(--tab, var(--zero));
+  font: 900 18px/1.3 var(--display);
+  text-align: left;
+  transition: transform .12s ease-out, box-shadow .12s ease-out;
+}
+.tab small { font: 400 13px/1.3 var(--gothic); }
+
+.tab--light { --tab: var(--light); }
+.tab--water { --tab: var(--water); }
+.tab--dark { --tab: var(--dark); }
+.tab--fire { --tab: var(--fire); }
+.tab--nature { --tab: var(--nature); }
+.tab--zero { --tab: var(--zero); }
+
+.tab:enabled:hover { transform: translateX(5px); box-shadow: -5px 0 0 var(--ink); }
+.tab:enabled:active { transform: translateX(2px); box-shadow: -2px 0 0 var(--ink); }
+.tab:disabled { border-color: #8f9a97; background: transparent; color: #6d7774; }
+
+.quiet {
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- カード
+   寸法は、カードの幅を100とした長さ（cqi）で書く。黒枠は本物と同じ幅の5% */
+
+.card { container-type: inline-size; width: 100%; }
+
+.card__art {
+  position: relative;
+  border-radius: 4.6cqi 4.6cqi 0 0;
+  background: var(--ink);
+  overflow: hidden;
+}
+
+.art { display: block; width: 100%; height: auto; }
+.art--tall { aspect-ratio: 400 / 346; }
+
+.card__half {
+  border-radius: 0 0 4.6cqi 4.6cqi;
+  background: var(--ink);
+  padding: 0 5cqi 1.5cqi;
+}
+
+.card__text {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 39cqi;
+  padding: 11cqi 4.5cqi 9cqi;
+  background: linear-gradient(rgb(255 255 255 / .84) 0 0), var(--civil, #fff);
+}
+
+.card__type {
+  position: absolute;
+  top: 1.6cqi;
+  left: 0;
+  max-width: 90%;
+  padding: .5cqi 5cqi .6cqi 2.5cqi;
+  border: .7cqi solid var(--ink);
+  border-left: 0;
+  border-radius: 0 9cqi 9cqi 0;
+  background: var(--civil, #fff);
+  font: 700 3.7cqi/1.35 var(--gothic);
+}
+
+.card__flavor,
+.entry__flavor {
+  font-family: var(--mincho);
+  font-style: italic;         /* カードのフレーバーと同じ斜めの明朝 */
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+
+.line { display: block; }
+.line--sign { padding-left: 1em; text-align: right; }   /* 「— 名前」は、カードと同じように右に寄せる */
+
+.card__flavor { font-size: max(15px, 4.8cqi); line-height: 1.75; }
+.card__flavor[data-length="middle"] { font-size: max(15px, 4.3cqi); line-height: 1.7; }
+.card__flavor[data-length="long"] { font-size: max(14px, 3.9cqi); line-height: 1.65; }
+.card__flavor[data-length="huge"] { font-size: max(13px, 3.5cqi); line-height: 1.6; }
+
+.blank {
+  margin: 0 .12em;
+  padding: .02em .3em .06em;
+  border-radius: 2px;
+  background: var(--ink);
+  color: #fff;
+  font: 700 .82em/1 var(--gothic);
+  white-space: nowrap;
+}
+
+.was-hidden {
+  background: linear-gradient(transparent 62%, rgb(255 214 0 / .75) 0);
+  color: inherit;
+}
+
+.card__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 11cqi;
+  color: #fff;
+}
+
+.card__power { font: 800 9cqi/1 var(--number); letter-spacing: -.01em; }
+.card__number { padding-top: 1cqi; font: 700 3.1cqi/1.2 var(--gothic); text-align: right; word-break: keep-all; }
+.card__mana:not([hidden]) + .card__number { max-width: 36cqi; }   /* 長い型番は、マナの丸に掛からないように2行にする */
+
+.card__mana {
+  position: absolute;
+  top: -5.5cqi;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 14.5cqi;
+  height: 14.5cqi;
+  transform: translateX(-50%);
+  border: 1.1cqi solid var(--ink);
+  border-radius: 50%;
+  background: var(--civil, #fff);
+  color: #fff;
+  font: 800 9.5cqi/1 var(--number);
+  -webkit-text-stroke: 1.6cqi var(--ink);
+  paint-order: stroke fill;
+}
+
+.card__mana-number { transform: rotate(180deg); }   /* 本物のマナの数字は上下が逆 */
+
+/* 問題を出している間は、マナの丸を残り時間に使う */
+.card__mana--timer {
+  background: conic-gradient(var(--light) calc(var(--left, 1) * 1turn), #7d7371 0);
+}
+.card__mana--timer.is-hurry { background: conic-gradient(var(--fire) calc(var(--left, 1) * 1turn), #7d7371 0); }
+.card__mana--right, .card__mana--wrong { font-family: var(--display); font-size: 10cqi; -webkit-text-stroke: 0; }
+.card__mana--right { background: var(--light); color: #d3261c; }
+.card__mana--wrong { background: #d9d5d3; color: var(--ink); }
+
+.card--quiz:not(.is-whole) .card__power { font: 900 5cqi/1 var(--display); }
+.card--quiz:not(.is-whole) .card__number { font: 800 6.5cqi/1 var(--number); }
+.card--quiz:not(.is-whole) .card__type { font-family: var(--display); font-weight: 900; }
+.card--quiz:not(.is-whole) .card__half { border-top: 1.4cqi solid var(--ink); }
+
+/* ---------------------------------------------------------------- カードの下の説明 */
+
+.caption { padding: 12px 2px 0; }
+.caption__name { font-size: 17px; font-weight: 700; line-height: 1.45; }
+.caption__number { font-size: 12px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+.caption__set { font-size: 13px; color: var(--soft); }
+
+.official { font-size: 13px; color: inherit; text-underline-offset: 3px; }
+.official::after { content: " ↗"; }
+
+.verdict {
+  display: inline-block;
+  padding: 1px 18px 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 2px 99px 99px 2px;
+  font: 900 15px/1.5 var(--display);
+}
+.verdict--right { background: var(--light); }
+.verdict--wrong { background: #d9d5d3; }
+
+/* ---------------------------------------------------------------- タイトル */
+
+.lead { font-size: 15px; }
+
+.levels { display: grid; gap: 12px; max-width: 460px; margin-top: 14px; }
+.levels .tab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; padding-block: 12px; white-space: nowrap; }
+.levels .tab > small { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: right; }   /* 折り返すなら「、」の後で */
+.levels__best { display: block; }
+.levels__other { margin-top: 14px; }   /* 上の3つは10問のクイズ、ここから下は別の遊び方 */
+.title-today .card { margin-top: 8px; }
+.deck-size { margin-top: 20px; font-size: 12px; color: var(--soft); }
+
+/* ---------------------------------------------------------------- クイズ */
+
+.quizbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.quizbar > * { white-space: nowrap; }
+.quizbar__level { font-size: 14px; font-weight: 700; }
+.quizbar__best { font-size: 14px; }
+.quizbar__best.is-new { padding: 0 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--light); font-weight: 700; }
+
+.pips { display: flex; gap: 4px; }
+.pip {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 21px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  opacity: .35;
+  font: 900 11px/1 var(--gothic);
+}
+.pip--now { background: #fff; opacity: 1; }
+.pip--right { background: var(--light); opacity: 1; }
+.pip--wrong { background: #a59d9c; opacity: 1; }
+.pip--right::before { content: "○"; }
+.pip--wrong::before { content: "×"; }
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 9px 9px 4px 4px;
+  background: none;
+  text-align: left;
+  transition: transform .12s ease-out, background .12s;
+}
+
+.choice__art {
+  display: grid;
+  align-items: end;      /* 横向きのカードは、下端を揃えて置く */
+  width: 100%;
+  aspect-ratio: 400 / 346;
+}
+.choice__art .art { border-radius: 8px 8px 0 0; }
+
+.choice__label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 7px;
+  padding: 6px 6px 0;
+}
+.choice__key {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font: 800 15px/1 var(--number);
+}
+.choice__name { font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.choice__number { font-size: 11px; color: var(--soft); }
+
+.choice:enabled:hover { transform: translateY(-4px); }
+.choice[aria-pressed="true"] { background: var(--light); box-shadow: 0 0 0 4px var(--light), 0 0 0 7px var(--ink); }
+
+.choices.is-over .choice { opacity: .45; }
+.choices.is-over .choice--right { opacity: 1; background: var(--light); box-shadow: 0 0 0 4px var(--light), 0 0 0 7px var(--ink); }
+.choices.is-over .choice--wrong { opacity: .85; background: #b9b2b0; box-shadow: 0 0 0 4px #b9b2b0, 0 0 0 7px var(--ink); }
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 0 14px;
+  background: linear-gradient(transparent, var(--mat) 14px);
+}
+.tab--main { flex: 1; max-width: 420px; }
+
+/* ---------------------------------------------------------------- 結果 */
+
+.entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; }
+
+.entry {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.entry .caption { padding: 12px 16px 14px; }
+.entry .caption__name { font-size: 16px; }
+
+/* イラストを背景にして、下の方にフレーバーを載せる。文が長ければ、その分だけ縦に伸びる */
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--ink);
+  overflow: hidden;
+}
+.scene::before { content: ""; grid-area: 1 / 1 / 3 / 2; padding-bottom: 75%; }   /* 短い文でも 4:3 */
+
+/* カードの枠と名前の帯が外へはみ出すように、大きめに敷いてずらす。絵の下の方は、背景の色へ溶かす。
+   ずらす量は画像に対する割合で、横は見せたい所の真ん中、縦は見せたい所の上端 */
+.scene .art {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 123%;
+  transform: translate(-53.75%, -23%);
+  -webkit-mask-image: linear-gradient(#000 var(--clear, 72%), transparent var(--gone, 100%));
+  mask-image: linear-gradient(#000 var(--clear, 72%), transparent var(--gone, 100%));
+}
+.scene--twin .art { width: 150%; --clear: 46%; --gone: 58%; }                                      /* 上のカードの絵だけ */
+.scene--gr .art { width: 113%; transform: translate(-50%, -4%); --clear: 62%; --gone: 80%; }       /* 名前の帯が下にある */
+.scene--wide .art { width: auto; height: 84cqi; transform: translate(-48%, -40%); --clear: 80%; }
+
+.scene__head { grid-area: 1 / 1; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 12px 12px 0 0; }
+.scene__head .verdict { border-left: 0; padding-left: 14px; }
+.entry__picked { padding: 3px 9px; border-radius: 3px; background: rgb(35 24 22 / .82); color: #fff; font-size: 13px; line-height: 1.5; }
+
+.entry__flavor {
+  grid-area: 2 / 1;
+  align-self: end;
+  z-index: 1;
+  padding: 56px 18px 16px;
+  background: linear-gradient(transparent, rgb(20 12 10 / .66) 56px, rgb(20 12 10 / .86));
+  color: #fff;
+  font-size: 17px;
+  line-height: 1.75;
+  text-shadow: 0 0 3px #000, 0 1px 3px #000;
+}
+.entry__flavor[data-length="middle"] { font-size: 16px; }
+.entry__flavor[data-length="long"] { font-size: 15px; line-height: 1.7; }
+.entry__flavor[data-length="huge"] { font-size: 13px; line-height: 1.65; }
+.entry__flavor .was-hidden { background: none; color: var(--light); }
+
+/* ---------------------------------------------------------------- 吟行 */
+
+.screen--walk .card, .screen--walk .caption { max-width: 400px; margin-inline: auto; }
+.screen--walk .actions { justify-content: center; }
+
+.page-footer { padding: 16px 20px 24px; font-size: 11px; line-height: 1.7; text-align: center; color: var(--soft); }
+
+/* ---------------------------------------------------------------- 広い画面 */
+
+@media (min-width: 860px) {
+  .screen { padding-top: 28px; }
+
+  .screen--title {
+    display: grid;
+    grid-template-columns: min(400px, 40%) 1fr;
+    column-gap: 56px;
+  }
+  .screen--title .namebar { grid-column: 1 / -1; }
+  .title-today { grid-area: 2 / 1; }
+  .title-start { grid-area: 2 / 2; }
+  .screen--quiz {
+    display: grid;
+    grid-template-columns: clamp(300px, 52vh, 400px) 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 48px;
+    align-items: start;
+  }
+  .quizbar { grid-column: 1 / -1; }
+  .quiz-card { grid-row: 2 / 4; }
+  .choices { width: clamp(380px, calc((100vh - 330px) * 1.156 + 16px), 100%); }
+
+  /* 上半分の置き場所。答えるまでは、つながる前のすき間を空けておく */
+  .card--quiz .card__art {
+    display: grid;
+    align-items: end;
+    aspect-ratio: 400 / 346;
+    background: none;
+  }
+  .card--quiz:not(.is-whole) .card__art { margin-bottom: 10px; }
+  .card--quiz .card__art:empty { border: 3px dashed rgb(35 24 22 / .4); }
+  .card--quiz .art { border-radius: 4.6cqi 4.6cqi 0 0; }
+  .screen--quiz .actions, .screen--walk .actions { position: static; background: none; }
+  .screen--quiz .actions { grid-column: 2; }
+
+  /* 続けて押すボタンが動かないように、カードの横に置く */
+  .screen--walk {
+    display: grid;
+    grid-template-columns: clamp(300px, 52vh, 400px) 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 48px;
+    align-items: start;
+  }
+  .screen--walk .namebar { grid-column: 1 / -1; }
+  .screen--walk .card { grid-row: 2 / 4; }
+  .screen--walk .caption { min-height: 128px; max-width: none; margin: 0; padding-top: 0; }
+  .screen--walk .actions { grid-column: 2; justify-content: flex-start; }
+}
+
+@media (max-width: 859px) {
+  .card--quiz:not(.is-whole) .card__art { display: none; }
+  .card--quiz:not(.is-whole) .card__half { border-top: 0; border-radius: 4.6cqi; padding-top: 3cqi; }
+  .card--quiz:not(.is-whole) .card__text { min-height: 30cqi; padding-block: 10cqi 8cqi; }
+  .quiz-answer { margin-top: 14px; }
+  .title-today { margin-top: 30px; }
+  .title-today .card, .title-today .caption { max-width: 400px; margin-inline: auto; }
+}
+
+@media (max-width: 480px) {
+  .screen { padding: 12px 14px 24px; }
+  .namebar { margin-bottom: 18px; }
+  .namebar__cost { width: 66px; height: 66px; margin-right: -24px; font-size: 38px; }
+  .namebar__name, .namebar__race { padding-inline: 28px 12px; }
+  .lead { font-size: 14px; }
+  .quizbar { gap: 8px; }
+  .quiet, .quizbar__level, .quizbar__best { font-size: 13px; }
+  .pips { gap: 3px; }
+  .pip { width: 12px; height: 18px; border-width: 1.5px; font-size: 9px; }
+  .choices { gap: 12px; }
+  .choice__name { font-size: 13px; }
+  .entry__flavor { padding-inline: 14px; font-size: 16px; }
+  .entry__flavor[data-length="middle"] { font-size: 15px; }
+  .entry__flavor[data-length="long"] { font-size: 14px; }
+  .actions { gap: 8px; }
+  .actions .tab { padding-inline: 14px 20px; font-size: 16px; }
+}
+
+/* ---------------------------------------------------------------- 動き */
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-joined .art { animation: join .42s cubic-bezier(.3, 1.3, .5, 1) both; }
+  .is-joined .card__mana { animation: stamp .3s .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .is-dealt { animation: deal .32s ease-out both; }
+  .is-hurry { animation: hurry 1s infinite; }
+}
+
+@keyframes join { from { transform: translateY(-36px); opacity: 0; } 45% { opacity: 1; } }
+@keyframes stamp { from { transform: translateX(-50%) scale(2.2); opacity: 0; } }
+@keyframes deal { from { transform: translateY(14px) rotate(-1.2deg); opacity: 0; } }
+@keyframes hurry { 0%, 60% { transform: translateX(-50%) scale(1); } 20% { transform: translateX(-50%) scale(1.14); } }

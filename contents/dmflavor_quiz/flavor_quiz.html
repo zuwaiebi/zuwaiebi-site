@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>フレーバークイズ</title>
+  <meta name="description" content="デュエル・マスターズのフレーバーテキストを読んで、どのカードかを当てる4択クイズ。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- 数字と、端末に明朝が無い時（Android など）のフレーバー用 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Shippori+Mincho:wght@500&display=swap">
+  <!-- 見出しとボタン用。text= に書いた文字だけを読み込むので、見出しやボタンの文字を変えたらここにも足す -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@900&display=swap&text=%200123456789%C3%97%E2%97%8B%E3%81%84%E3%81%86%E3%81%8B%E3%81%91%E3%81%93%E3%81%95%E3%81%97%E3%81%9A%E3%81%A4%E3%81%A9%E3%81%AB%E3%81%AE%E3%81%AF%E3%81%B5%E3%81%B8%E3%82%80%E3%82%82%E3%82%84%E3%82%8B%E3%82%8C%E3%82%92%E3%82%A4%E3%82%A8%E3%82%AB%E3%82%AF%E3%82%B9%E3%82%BA%E3%82%BF%E3%83%88%E3%83%89%E3%83%90%E3%83%95%E3%83%AB%E3%83%AC%E3%83%B3%E3%83%BC%E4%B8%80%E4%B8%8D%E4%BB%8A%E5%88%87%E5%90%9F%E5%95%8F%E5%AE%9A%E5%BA%A6%E6%88%BB%E6%97%A5%E6%99%82%E6%9C%88%E6%9E%9C%E6%AC%A1%E6%AD%A3%E6%B1%BA%E7%99%BA%E7%AC%AC%E7%B5%90%E7%B6%9A%E8%A1%8C%E8%A1%A8%E8%A6%8B%E8%A7%A3%E9%80%A3%E9%96%93%E9%A1%8C%EF%BC%81%EF%BC%9F">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&display=swap&text=%E3%83%90%E3%83%95%E3%83%AC%E3%83%BC%E5%90%9F%E8%A1%8C">
+  <link rel="stylesheet" href="flavor_quiz.css">
+</head>
+<body>
+  <main>
+    <section class="screen screen--title" id="screen-title">
+      <header class="namebar">
+        <span class="namebar__cost" aria-hidden="true">10</span>
+        <div class="namebar__plate">
+          <h1 class="namebar__name" tabindex="-1">フレーバークイズ</h1>
+          <p class="namebar__race">デュエル・マスターズ／4択クイズ</p>
+        </div>
+      </header>
+
+      <div class="title-start">
+        <p class="lead">フレーバーを読んで、どのカードかを当てる全10問。</p>
+        <ul class="levels">
+          <li><button class="tab tab--nature" type="button" data-level="easy" disabled>やさしい <small>選択肢は全カードから</small></button></li>
+          <li><button class="tab tab--water" type="button" data-level="normal" disabled>ふつう <small>発売日が前後1年のカードから</small></button></li>
+          <li><button class="tab tab--fire" type="button" data-level="hard" disabled>むずかしい <small>同じ弾のカードから</small></button></li>
+          <li class="levels__other"><button class="tab tab--dark" type="button" data-level="endless" disabled><span>エンドレス<small class="levels__best" id="endless-best" hidden></small></span> <small>同じ弾のカードから、間違えるまで</small></button></li>
+          <li><button class="tab tab--zero" type="button" id="btn-walk" disabled>フレーバー吟行 <small>クイズなしで、気ままに読む</small></button></li>
+        </ul>
+        <p class="deck-size" id="deck-size"></p>
+      </div>
+
+      <section class="title-today" aria-labelledby="today-heading">
+        <h2 class="subhead" id="today-heading">今日のフレーバー <span id="today-date"></span></h2>
+        <article class="card" id="today-card"></article>
+        <div class="caption" id="today-caption"><noscript>このページを見るには JavaScript が必要です。</noscript></div>
+      </section>
+    </section>
+
+    <section class="screen screen--quiz" id="screen-quiz" hidden>
+      <header class="quizbar">
+        <button class="quiet js-title" type="button" id="btn-quit">ゲームをやめる</button>
+        <ol class="pips" id="quiz-progress" aria-hidden="true"></ol>
+        <p class="quizbar__best" id="quiz-best" hidden></p>
+        <p class="quizbar__level" id="quiz-level"></p>
+      </header>
+      <div class="quiz-card">
+        <article class="card card--quiz" id="quiz-card" tabindex="-1" aria-label="問題"></article>
+        <div class="caption" id="quiz-caption"></div>
+      </div>
+      <div class="quiz-answer">
+        <h2 class="visually-hidden">選択肢</h2>
+        <div class="choices" id="choices"></div>
+        <p class="visually-hidden" id="quiz-verdict" role="status"></p>
+      </div>
+      <div class="actions"><button class="tab tab--light tab--main" type="button" id="btn-main" disabled>決定</button></div>
+    </section>
+
+    <section class="screen screen--result" id="screen-result" hidden>
+      <header class="namebar">
+        <span class="namebar__cost" id="result-score" aria-hidden="true"></span>
+        <div class="namebar__plate">
+          <h1 class="namebar__name" tabindex="-1">結果発表</h1>
+          <p class="namebar__race" id="result-line"></p>
+        </div>
+      </header>
+      <ol class="entries" id="result-list"></ol>
+      <div class="actions">
+        <button class="tab tab--light" type="button" id="btn-again" data-level="easy">もう一度</button>
+        <button class="tab tab--zero js-title" type="button">タイトルに戻る</button>
+      </div>
+    </section>
+
+    <section class="screen screen--walk" id="screen-walk" hidden>
+      <header class="namebar">
+        <span class="namebar__cost" id="walk-count" aria-hidden="true"></span>
+        <div class="namebar__plate">
+          <h1 class="namebar__name namebar__name--brush" tabindex="-1">フレーバー吟行</h1>
+          <p class="namebar__race">気の向くままに、1枚ずつ</p>
+        </div>
+      </header>
+      <article class="card" id="walk-card"></article>
+      <div class="caption" id="walk-caption" aria-live="polite"></div>
+      <div class="actions">
+        <button class="tab tab--light" type="button" id="btn-walk-next">吟行を続ける</button>
+        <button class="tab tab--zero js-title" type="button">タイトルに戻る</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <p>当サイトはファンコンテンツ・ポリシーに沿った非公式のファンコンテンツです。ウィザーズ社の認可/許諾は得ていません。<br>
+    題材の一部に、ウィザーズ・オブ・ザ・コースト社の財産を含んでいます。©Wizards of the Coast LLC.<br>
+    カードデータ・画像の著作権は © タカラトミー に帰属します。</p>
+  </footer>
+
+  <script src="data/cards.js"></script>
+  <script src="js/fq_core.js"></script>
+  <script src="js/fq_main.js"></script>
+</body>
+</html>
