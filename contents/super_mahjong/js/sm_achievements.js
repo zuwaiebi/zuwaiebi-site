@@ -31,16 +31,26 @@
   }
   const save = () => SM.Net.store.set(STORE_KEY, JSON.stringify(data));
   const has = (id) => Boolean(data.got[id]);
-  /** 画面に出す実績か（ミッションの実績は、そのミッションに挑戦できるようになるまで出さない。達成したものは出す） */
-  const isVisible = (a) => !a.mission || has(a.id) || !SM.Missions || SM.Missions.visible().some((m) => m.id === a.mission);
+  /** 画面に出す実績（ミッションの実績は、そのミッションに挑戦できるようになるまで出さない。達成したものは出す） */
+  function visibleOf(list) {
+    // 出しているミッションは1回だけ調べる（実績ごとに調べ直すと、記録が多い時に画面が固まる。2026-12-28）
+    const open = SM.Missions ? new Set(SM.Missions.visible().map((m) => m.id)) : null;
+    return list.filter((a) => !a.mission || has(a.id) || !open || open.has(a.mission));
+  }
 
   // ---- 報酬 ----
   const iconId = (a) => `a${a.id}`;
+  const isIconReward = (a) => Boolean(a && a.reward && a.reward.type === 'icon');
   /** 報酬のアイコン（{id, name, src, ach, got}。画像がまだ無いものは src が null） */
-  function rewardIcons() {
-    return LIST.filter((a) => a.reward && a.reward.type === 'icon' && isVisible(a)).map((a) => ({
-      id: iconId(a), name: a.reward.name, src: a.reward.img ? ICON_DIR + encodeURIComponent(a.reward.img) : null, ach: a, got: has(a.id),
-    }));
+  const toIcon = (a) => ({
+    id: iconId(a), name: a.reward.name, src: a.reward.img ? ICON_DIR + encodeURIComponent(a.reward.img) : null, ach: a, got: has(a.id),
+  });
+  /** 画面に出す報酬のアイコンすべて */
+  const rewardIcons = () => visibleOf(LIST.filter(isIconReward)).map(toIcon);
+  /** 報酬のアイコン1つ（id は「a + 実績の番号」。無い・まだ画面に出さないものは null）。アイコンを1つ描くたびに呼ぶので、一覧は作らない */
+  function rewardIcon(id) {
+    const a = BY_ID.get(Number(id.slice(1)));
+    return isIconReward(a) && visibleOf([a]).length ? toIcon(a) : null;
   }
   /** このBGMを手に入れていなければ、手に入る実績（手に入れている・報酬でない曲は null） */
   function bgmLock(file) {
@@ -159,7 +169,7 @@
   function render() {
     const ul = $('ach-list');
     if (!ul) return;
-    const shown = LIST.filter(isVisible);
+    const shown = visibleOf(LIST);
     $('ach-count').textContent = `${shown.filter((a) => has(a.id)).length} / ${shown.length}`;
     renderTabs(shown);
     ul.innerHTML = '';
@@ -239,9 +249,13 @@
   load();
 
   SM.Achievements = {
-    init, apply, hold, has, isVisible, render, rewardIcons, bgmLock, rewardText, unlockAll,
-    /** 累計の記録（統計で使う） */
+    init, apply, hold, has, render, rewardIcons, rewardIcon, bgmLock, rewardText, unlockAll,
+    /** 画面に出す実績すべて */
+    visible: () => visibleOf(LIST),
+    /** 累計の記録の写し（統計で使う。1つだけ見る時は stat。写すのは記録が多いと重い） */
     stats: () => ({ ...data.stats }),
+    /** 累計の記録1つ */
+    stat: (key) => data.stats[key] || 0,
     /** 達成した実績を達成した順に [{a: 実績, at: 時刻}] */
     gotList: () => Object.entries(data.got).map(([id, at]) => ({ a: BY_ID.get(Number(id)), at: Number(at) }))
       .filter((x) => x.a).sort((x, y) => x.at - y.at),

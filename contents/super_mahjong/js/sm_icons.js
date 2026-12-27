@@ -25,7 +25,7 @@
     }
   }
   const rewardOf = (id) => (typeof id === 'string' && /^a\d+$/.test(id) && SM.Achievements
-    ? SM.Achievements.rewardIcons().find((x) => x.id === id) || null : null);
+    ? SM.Achievements.rewardIcon(id) : null);
   /** 今選べるカードのアイコン（解放していないCカードを除く） */
   function choices() {
     const unlocked = new Set(SM.Missions ? SM.Missions.unlockedCIds() : []);

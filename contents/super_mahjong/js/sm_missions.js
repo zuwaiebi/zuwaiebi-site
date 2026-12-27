@@ -2,7 +2,7 @@
 // 終局画面のミッションの結果、ミッションをクリアして解放したもの（ネームドCPU・Cカード）、待機室の「CPUを変更」。
 // ミッションのデータは js/sm_missions_data.js（自動生成）。ミッションは id（成功・挑戦の回数と実績で覚えるID。変わらない）と
 // no（一覧の並び順。画面の「ミッション○」。ミッション一覧.txt で付け直されることがある）を持つ。成功・挑戦の回数はサーバーが統計の記録として
-// 送ってくる（SM.Achievements.stats() の mission:clear:<ID>・mission:try:<ID>）。最初は3つまで挑戦でき、1つクリアするたびに1つ増える
+// 送ってくる（SM.Achievements.stat() の mission:clear:<ID>・mission:try:<ID>）。最初は3つまで挑戦でき、1つクリアするたびに1つ増える
 (function () {
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const $ = (id) => document.getElementById(id);
@@ -26,8 +26,8 @@
 
   // ---- 成功・挑戦の回数と解放 ----
   function progress(id) {
-    const s = SM.Achievements ? SM.Achievements.stats() : {};
-    return { clear: s[`mission:clear:${id}`] || 0, tries: s[`mission:try:${id}`] || 0 };
+    const n = (key) => (SM.Achievements ? SM.Achievements.stat(key) : 0);
+    return { clear: n(`mission:clear:${id}`), tries: n(`mission:try:${id}`) };
   }
   const isCleared = (id) => progress(id).clear > 0;
   const clearedCount = () => MISSIONS.filter((m) => isCleared(m.id)).length;
@@ -37,11 +37,14 @@
    * 挑戦できるミッション（番号の小さい順に、3 + クリアした数だけ。それ以外は出さない）。クリアしたもの・挑戦したことがあるものは、
    * 一覧の並びが変わって後ろになってもそのまま出す
    */
-  const visible = () => MISSIONS.filter((m, i) => {
-    if (i < openCount()) return true;
-    const p = progress(m.id);
-    return p.clear > 0 || p.tries > 0;
-  });
+  function visible() {
+    const n = openCount();   // ミッションごとに数え直さない
+    return MISSIONS.filter((m, i) => {
+      if (i < n) return true;
+      const p = progress(m.id);
+      return p.clear > 0 || p.tries > 0;
+    });
+  }
   /** 挑戦する前に自分のデッキを選ぶミッションか（オールフォーワンなどは対局の初めに選ぶ。サーバーの missions.js の needsDeck と同じ） */
   const needsDeck = (m) => !m.custom || m.custom.deck === 'duelist';
   /** ミッションに出てくるネームドCPU（鏡のCPUは入らない） */
