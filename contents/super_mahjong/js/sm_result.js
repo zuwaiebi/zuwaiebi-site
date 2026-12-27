@@ -48,14 +48,8 @@
     SM.Tiles.withKnown(result.result, () => renderRound(room, game, result));
   }
 
-  /** 和了1人分（見出し・手牌・ドラ表示・役・点数） */
-  function agariBlock(box, room, r, red, roundLabel) {
-    const title = document.createElement('h2');
-    title.className = 'result-title';
-    title.textContent = `${roundLabel}　${nameOf(room, r.winner)} ${r.isTsumo ? 'ツモ' : `ロン（放銃: ${nameOf(room, r.loser)}）`}`;
-    box.appendChild(title);
-    const hand = document.createElement('div');
-    hand.className = 'result-hand';
+  /** 和了した手を並べる順に { closed: 手牌, win: 和了牌, open: [副露…, 抜いた牌] }。役満の演出（sm_fx_win.js）でも使う */
+  function handParts(r, red, n) {
     // カードの効果で別の牌として使った牌（クソミドリ・宮永咲など）はその牌で見せ、その並びで並べる。
     // カードの効果でドラになった牌（ワイマール憲法の1・9など）も光らせる
     const asKinds = r.asKinds || {};
@@ -64,11 +58,21 @@
     const used = (t) => (asKinds[t] !== undefined ? asKinds[t] : SM.Tiles.kindOf(t));
     const handIds = r.hand.some((t) => asKinds[t] !== undefined)
       ? r.hand.slice().sort((a, b) => SM.Tiles.sortKey(used(a)) - SM.Tiles.sortKey(used(b)) || a - b) : r.hand;
-    hand.appendChild(tilesRow(handIds, red, '', false, treat));
-    const win = tilesRow([r.winTile], red, 'win-tile', false, treat);
-    hand.appendChild(win);
-    r.melds.forEach((m) => hand.appendChild(SM.Table.meldEl(m, r.winner, room.seats.length, red, 'sm', treat)));
-    if (r.kita.length) hand.appendChild(tilesRow(r.kita, red, 'kita'));
+    const open = r.melds.map((m) => SM.Table.meldEl(m, r.winner, n, red, 'sm', treat));
+    if (r.kita.length) open.push(tilesRow(r.kita, red, 'kita'));
+    return { closed: tilesRow(handIds, red, '', false, treat), win: tilesRow([r.winTile], red, 'win-tile', false, treat), open };
+  }
+
+  /** 和了1人分（見出し・手牌・ドラ表示・役・点数） */
+  function agariBlock(box, room, r, red, roundLabel) {
+    const title = document.createElement('h2');
+    title.className = 'result-title';
+    title.textContent = `${roundLabel}　${nameOf(room, r.winner)} ${r.isTsumo ? 'ツモ' : `ロン（放銃: ${nameOf(room, r.loser)}）`}`;
+    box.appendChild(title);
+    const hand = document.createElement('div');
+    hand.className = 'result-hand';
+    const parts = handParts(r, red, room.seats.length);
+    hand.append(parts.closed, parts.win, ...parts.open);
     box.appendChild(hand);
 
     const dora = document.createElement('div');
@@ -206,5 +210,5 @@
   }
 
   // agariBlock: 和了1つ分の表示（統計のいちばん翻数の高い和了でも使う）
-  SM.Result = { init, showRound, hideRound, showFinal, agariBlock };
+  SM.Result = { init, showRound, hideRound, showFinal, agariBlock, handParts };
 })();

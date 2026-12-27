@@ -9,9 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yusei+Magic&family=Yuji+Syuku&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="super_mahjong.css?v=2.02">
+<link rel="stylesheet" href="super_mahjong.css?v=2.03">
+<link rel="stylesheet" href="super_mahjong_fx.css?v=2.03">
 <!-- 表示の言語（日本語・繁體中文）。中国語の時は辞書・フォントもここで読み込む -->
-<script src="js/sm_i18n.js?v=2.02"></script>
+<script src="js/sm_i18n.js?v=2.03"></script>
 <link rel="icon" type="image/png" href="data/favicon.png">
 <link rel="apple-touch-icon" href="data/favicon.png">
 </head>
@@ -26,7 +27,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 2.02</p>
+      <p class="version-label">ver 2.03</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -179,6 +180,12 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 2.03</h3>
+          <ul>
+            <li>役満を和了した時に、専用の演出を見せるようにしました。満貫以上の和了も、点数が高いほど派手になります（画面を押すと飛ばせます）。</li>
+            <li>リーチ・ポン・チー・カン・抜き、カードのプレイ、パワーの破壊、カードの打ち消し、点数の増減に演出を付けました。フルパワーと超・フルパワーは専用の演出です。</li>
+            <li>対局の画面の「音量」の欄に「演出を控えめにする」を付けました。ONにすると、揺れ・光・粒を出さず、和了の演出も短くなります（端末の「動きを減らす」設定を使っている時は、はじめからONです）。</li>
+          </ul>
           <h3>ver 2.02</h3>
           <ul>
             <li>更新した直後に、前の版のファイルが混ざって動きが遅くなったり、おかしくなったりすることを起きにくくしました。</li>
@@ -761,14 +768,15 @@
         <label><input id="opt-nocall" type="checkbox"> 鳴かない<span class="opt-note">（ロン以外は自動スキップ）</span></label>
         <button id="log-toggle" class="small-button log-toggle">ログ</button>
         <button id="btn-mute" class="small-button" title="音を消す">🔊</button>
-        <button id="btn-vol" class="small-button" type="button" title="BGMと効果音の音量" aria-expanded="false" aria-controls="vol-panel">音量</button>
+        <button id="btn-vol" class="small-button" type="button" title="BGMと効果音の音量・演出" aria-expanded="false" aria-controls="vol-panel">音量</button>
         <button class="small-button exit-button" data-exit>退出</button>
         <span id="log-latest" class="log-latest" data-i18n-names></span>
       </div>
-      <!-- 対局中の音量（「音量」で開く。ロビーのつまみと同じ設定。sm_audio.js） -->
+      <!-- 対局中の音量（「音量」で開く。ロビーのつまみと同じ設定。sm_audio.js）と、演出の設定（sm_fx_core.js。操作の列に置くと小さいスマホで1行増えて卓が狭くなる） -->
       <div id="vol-panel" class="vol-panel" hidden>
         <label>BGMの音量 <input type="range" min="0" max="100" step="5" data-vol="bgmVol"></label>
         <label>効果音の音量 <input type="range" min="0" max="100" step="5" data-vol="seVol"></label>
+        <label><input id="opt-fxlite" type="checkbox"> 演出を控えめにする</label>
       </div>
       <div id="log-panel" class="log-panel" hidden><ul id="log-list" data-i18n-names></ul></div>
     </div>
@@ -779,6 +787,10 @@
     <button id="prompt-peek" class="prompt-peek" hidden><span class="prompt-peek__label"></span><span class="prompt-peek__timer"></span></button>
     <div id="card-play" class="card-play" hidden></div>
     <div id="fx-layer" class="fx-layer" hidden></div>
+    <!-- アクションの演出（sm_fx_act.js。操作は下に通す）・和了の演出（sm_fx_win.js。押すと飛ばせる）・その上に飛ばす粒（sm_fx_core.js） -->
+    <div id="fx-act" class="fxa-layer" aria-hidden="true"></div>
+    <div id="fx-win" class="fxw" hidden></div>
+    <canvas id="fx-canvas" class="fxc-canvas" aria-hidden="true" hidden></canvas>
     <div id="pile-box" class="overlay" hidden>
       <div class="overlay__box">
         <h2 class="result-title">捨て場</h2>
@@ -1045,36 +1057,39 @@
     </div>
   </div>
 
-  <script src="js/sm_cards_data.js?v=2.02"></script>
-  <script src="js/sm_bgm_data.js?v=2.02"></script>
-  <script src="js/sm_achievements_data.js?v=2.02"></script>
-  <script src="js/sm_missions_data.js?v=2.02"></script>
-  <script src="js/sm_sample_decks_data.js?v=2.02"></script>
+  <script src="js/sm_cards_data.js?v=2.03"></script>
+  <script src="js/sm_bgm_data.js?v=2.03"></script>
+  <script src="js/sm_achievements_data.js?v=2.03"></script>
+  <script src="js/sm_missions_data.js?v=2.03"></script>
+  <script src="js/sm_sample_decks_data.js?v=2.03"></script>
   <!-- 中国語の表示: ここまでの静的な HTML を置き換える（ほかのスクリプトが要素を掴む前に） -->
-  <script src="js/sm_i18n_apply.js?v=2.02"></script>
-  <script src="js/sm_tiles.js?v=2.02"></script>
-  <script src="js/sm_cards.js?v=2.02"></script>
-  <script src="js/sm_icons.js?v=2.02"></script>
-  <script src="js/sm_fx.js?v=2.02"></script>
-  <script src="js/sm_net.js?v=2.02"></script>
-  <script src="js/sm_achievements.js?v=2.02"></script>
-  <script src="js/sm_audio.js?v=2.02"></script>
-  <script src="js/sm_deck.js?v=2.02"></script>
-  <script src="js/sm_decks.js?v=2.02"></script>
-  <script src="js/sm_missions.js?v=2.02"></script>
-  <script src="js/sm_cardlist.js?v=2.02"></script>
-  <script src="js/sm_stats.js?v=2.02"></script>
-  <script src="js/sm_ranking.js?v=2.02"></script>
-  <script src="js/sm_lobby.js?v=2.02"></script>
-  <script src="js/sm_table.js?v=2.02"></script>
-  <script src="js/sm_input.js?v=2.02"></script>
-  <script src="js/sm_prompt.js?v=2.02"></script>
-  <script src="js/sm_log.js?v=2.02"></script>
-  <script src="js/sm_result.js?v=2.02"></script>
-  <script src="js/sm_monty.js?v=2.02"></script>
-  <script src="js/sm_tutorial.js?v=2.02"></script>
-  <script src="js/sm_endless.js?v=2.02"></script>
-  <script src="js/sm_intro.js?v=2.02"></script>
-  <script src="js/sm_main.js?v=2.02"></script>
+  <script src="js/sm_i18n_apply.js?v=2.03"></script>
+  <script src="js/sm_tiles.js?v=2.03"></script>
+  <script src="js/sm_cards.js?v=2.03"></script>
+  <script src="js/sm_icons.js?v=2.03"></script>
+  <script src="js/sm_fx.js?v=2.03"></script>
+  <script src="js/sm_fx_core.js?v=2.03"></script>
+  <script src="js/sm_fx_act.js?v=2.03"></script>
+  <script src="js/sm_fx_win.js?v=2.03"></script>
+  <script src="js/sm_net.js?v=2.03"></script>
+  <script src="js/sm_achievements.js?v=2.03"></script>
+  <script src="js/sm_audio.js?v=2.03"></script>
+  <script src="js/sm_deck.js?v=2.03"></script>
+  <script src="js/sm_decks.js?v=2.03"></script>
+  <script src="js/sm_missions.js?v=2.03"></script>
+  <script src="js/sm_cardlist.js?v=2.03"></script>
+  <script src="js/sm_stats.js?v=2.03"></script>
+  <script src="js/sm_ranking.js?v=2.03"></script>
+  <script src="js/sm_lobby.js?v=2.03"></script>
+  <script src="js/sm_table.js?v=2.03"></script>
+  <script src="js/sm_input.js?v=2.03"></script>
+  <script src="js/sm_prompt.js?v=2.03"></script>
+  <script src="js/sm_log.js?v=2.03"></script>
+  <script src="js/sm_result.js?v=2.03"></script>
+  <script src="js/sm_monty.js?v=2.03"></script>
+  <script src="js/sm_tutorial.js?v=2.03"></script>
+  <script src="js/sm_endless.js?v=2.03"></script>
+  <script src="js/sm_intro.js?v=2.03"></script>
+  <script src="js/sm_main.js?v=2.03"></script>
 </body>
 </html>

@@ -250,6 +250,18 @@
 
   // カードをプレイした時の大きな表示。targetLine: 「使用者 >>> 選んだもの」の行（無ければ null）
   let overlayTimer = null;
+  // カードタイプの色（--rc）と、フルパワー・超・フルパワーの印を付け、光を足す（sm_fx_act.js。wiki には無い）
+  function decoratePlay(box, cid, trigger) {
+    const def = DEFS.get(cid);
+    const color = (def && colorOf(def)) || '#ffd34d';
+    const full = Boolean(def && def.typeKey === 'full');
+    const sup = Boolean(def && def.sup);
+    box.style.setProperty('--rc', color);
+    box.classList.toggle('is-full', full);
+    box.classList.toggle('is-super', sup);
+    if (SM.FxAct) SM.FxAct.cardPlay(box, { color, full, sup, trigger });
+  }
+
   function showPlayed(cid, caption, targetLine) {
     const box = $('card-play');
     box.innerHTML = '';
@@ -267,6 +279,7 @@
     box.appendChild(el(cid, { size: 'full', detail: false }));
     box.hidden = false;
     box.classList.add('is-anim');
+    decoratePlay(box, cid, false);
     clearTimeout(overlayTimer);
     overlayTimer = setTimeout(() => { box.hidden = true; }, 1700);
   }
@@ -294,6 +307,7 @@
     wrap.appendChild(el(cid, { size: 'full', detail: false, cls: 'card--trigger' }));
     box.appendChild(wrap);
     box.hidden = false;
+    decoratePlay(box, cid, true);
     clearTimeout(overlayTimer);
     overlayTimer = setTimeout(() => { box.hidden = true; box.classList.remove('is-trigger'); }, 1150);
   }

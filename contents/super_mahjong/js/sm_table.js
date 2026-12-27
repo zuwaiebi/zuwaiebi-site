@@ -582,17 +582,10 @@
     }
   }
 
-  // 発声の吹き出し
+  // 発声の吹き出し（演出は sm_fx_act.js。kind は色と強さの種類）
   const SHOUT = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン', akan: '亜空槓' };
-  function shout(game, seat, text) {
-    const panel = $(`seat-${posOf(game, seat)}`);
-    if (!panel) return;
-    const b = document.createElement('div');
-    b.className = 'shout';
-    b.textContent = text;
-    panel.appendChild(b);
-    setTimeout(() => b.remove(), 1300);
-  }
+  const panelOf = (game, seat) => $(`seat-${posOf(game, seat)}`);
+  const shout = (game, seat, text, kind) => SM.FxAct.shout(panelOf(game, seat), kind, text);
 
   // 効果音: 出来事ごとの音（ツモ・カードを引く音も全員分鳴らす）
   function soundOf(e) {
@@ -617,17 +610,17 @@
   function showEvents(game, events) {
     if (!game || !events) return;
     const sounds = new Set();  // 一度に届いた出来事では、同じ音は1回だけ
+    const broken = [];         // 一度に破壊されたパワー（まとめて演出にする）
     for (const e of events) {
-      let text = null;
-      let seat = e.seat;
-      if (e.type === 'riichi') text = 'リーチ';
-      else if (e.type === 'call') text = SHOUT[e.call];
-      else if (e.type === 'kita') text = '抜き';
+      if (e.type === 'riichi') SM.FxAct.riichi(e.seat, panelOf(game, e.seat));
+      else if (e.type === 'call') shout(game, e.seat, SHOUT[e.call], e.call === 'pon' || e.call === 'chi' ? e.call : 'kan');
+      else if (e.type === 'kita') shout(game, e.seat, '抜き', 'kita');
       else if (e.type === 'end' && e.result.type === 'agari') {
-        text = e.result.isTsumo ? 'ツモ' : 'ロン';
-        seat = e.result.winner;
+        // 結果の画面の前に見せる演出（sm_main.js は、これが終わるまで結果の画面を出さない）。出さない時（チュートリアルなど）は発声だけ。
         // 同時に和了した人（勝利宣言鬼丸「覇」）にも発声を出す
-        for (const m of e.result.more || []) shout(game, m.winner, m.isTsumo ? 'ツモ' : 'ロン');
+        if (!SM.FxWin.play(game, e.result)) {
+          for (const m of [e.result, ...(e.result.more || [])]) shout(game, m.winner, m.isTsumo ? 'ツモ' : 'ロン', 'win');
+        }
       }
       else if (e.type === 'cardPlay') {
         const who = SM.Main.seatName(e.seat);
@@ -644,7 +637,11 @@
       } else if (e.type === 'waka') {
         SM.Fx.waka(e);
       } else if (e.type === 'withdraw') {
-        text = '離脱';
+        shout(game, e.seat, '離脱', 'other');
+      } else if (e.type === 'powerDestroyed') {
+        if (e.cid) broken.push({ panel: panelOf(game, e.seat), cid: e.cid });
+      } else if (e.type === 'cardCountered') {
+        if (e.cid) SM.FxAct.countered(e.cid);
       } else if (e.type === 'rps') {
         SM.Fx.rps(e.a, e.b, e.ha, e.hb);
       } else if (e.type === 'compare') {
@@ -654,14 +651,21 @@
       }
       // 和了したら次の局が始まるまでBGMを止める
       if (e.type === 'end' && e.result && e.result.type === 'agari') SM.Audio.holdBgm(true);
-      else if (e.type === 'deal') SM.Audio.holdBgm(false);
-      if (text && seat !== undefined) shout(game, seat, text);
+      else if (e.type === 'deal') {
+        SM.Audio.holdBgm(false);
+        SM.FxWin.cancel();
+      }
       // 自分の打牌の音は押した時に鳴らしている（sm_input）ので、届いた時には鳴らさない
       const snd = e.type === 'discard' && e.seat === game.you && SM.Input.takeOutSound() ? null : soundOf(e);
       if (snd) sounds.add(snd);
       SM.Log.add(game, e);
     }
     for (const snd of sounds) SM.Audio.se(snd);
+    // 和了の演出の間は、その下の破壊・点数の演出を出さない
+    if (SM.FxWin.playing()) return;
+    if (broken.length) SM.FxAct.destroyed(broken);
+    const pay = SM.FxCore.sumPayments(events);
+    if (pay.length) SM.FxAct.payments(pay.map((p) => ({ panel: panelOf(game, p.seat), delta: p.delta })));
   }
 
   /** 最後に届いた卓の情報で描き直す。force: 各家の表示も必ず作り直す（牌の画像が使えると分かった時など、牌の描き方が変わった時） */

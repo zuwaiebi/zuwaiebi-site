@@ -13,6 +13,8 @@
     // 同じ画面のままの時（待機室・フルパワー選択に部屋情報が届くたび）は、見ている位置を動かさない
     if (!prev || prev.id !== id) window.scrollTo(0, 0);
     SM.Audio.onScreen(id);
+    // 対局の画面を離れたら、出ている演出をやめる（待たせていた結果の画面も出さない）
+    if (id !== 'screen-game') { SM.FxWin.cancel(); SM.FxCore.clear(); }
     // 《バイリンガル》で言語を入れ替えていたら、対局の画面を離れた時に戻す
     if (!IN_GAME_SCREENS.includes(id)) SM.I18n.syncBilingual(false);
   }
@@ -179,7 +181,10 @@
       SM.Monty.update(m.game);
     }
     if (room.state === 'result' && m.result) {
-      SM.Result.showRound(room, m.game, m.result);
+      // 和了の演出の間は、終わってから結果の画面を出す（同じ知らせが何度届いても、最後に届いたものを1回だけ）
+      const showResult = () => SM.Result.showRound(room, m.game, m.result);
+      if (SM.FxWin.playing()) SM.FxWin.after(showResult);
+      else showResult();
       // 和了の結果を見ている間はBGMを止めておく（途中から入り直した時も）
       if (m.result.result && m.result.result.type === 'agari') SM.Audio.holdBgm(true);
     } else SM.Result.hideRound();
@@ -287,6 +292,8 @@
     SM.CardList.init();
     SM.Lobby.init();
     SM.Input.init();
+    SM.FxCore.init();
+    SM.FxWin.init();
     SM.Prompt.init();
     SM.Monty.init();
     SM.Log.init();
