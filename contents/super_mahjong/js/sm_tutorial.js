@@ -52,7 +52,7 @@
     if (window.SM_TUTORIAL) return Promise.resolve(window.SM_TUTORIAL);
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = DATA_SRC;
+      s.src = DATA_SRC + (SM.I18n.fileVer || '');
       s.onload = () => resolve(window.SM_TUTORIAL);
       s.onerror = () => reject(new Error('load'));
       document.head.appendChild(s);

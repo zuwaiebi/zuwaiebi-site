@@ -13,6 +13,9 @@
   // 《バイリンガル》で別の言語の画面にしている間の印（このタブの間だけ。sessionStorage。保存した言語は変えない）
   const SWAP_KEY = 'super_mahjong_lang_swap';
   const LANGS = { ja: '日本語', zh: '繁體中文' };
+  // このファイルを読み込んだ URL の版の印（?v=2.02。サーバーの tools/stamp-version.mjs が HTML に付ける）。後から読み込むファイルにも
+  // 同じ印を付けて、公開した直後に前の版のファイルと混ざらないようにする
+  const FILE_VER = (/\?v=[\w.-]+/.exec((document.currentScript && document.currentScript.src) || '') || [''])[0];
 
   function detect() {
     try {
@@ -42,7 +45,7 @@
     html.classList.add('i18n-pending');
     // 繁體字の字形のフォント（日本語のフォントに無い字が混ざらないように）と、辞書・カードの訳
     document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">');
-    document.write('<script src="js/sm_i18n_zh.js"><\/script><script src="js/sm_cards_zh_data.js"><\/script>');
+    document.write(`<script src="js/sm_i18n_zh.js${FILE_VER}"><\/script><script src="js/sm_cards_zh_data.js${FILE_VER}"><\/script>`);
   }
 
   // ---------- 辞書 ----------
@@ -444,6 +447,8 @@
   }
 
   SM.I18n = {
+    /** 後から読み込むファイルに付ける版の印（?v=…。無ければ空） */
+    fileVer: FILE_VER,
     lang, zh, LANGS, t: tr, card, cardSearchText, applyStatic, observe, collect, setLang, setNames, syncBilingual,
     /** 《バイリンガル》で別の言語の画面にしている */
     swapped,
