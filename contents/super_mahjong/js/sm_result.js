@@ -3,10 +3,11 @@
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const $ = (id) => document.getElementById(id);
 
-  // withdraw: 《Independence Day》で離脱していない人が1人以下になった。sakuya: 《過大強化咲夜》で強制的に終局した
+  // withdraw: 《Independence Day》で離脱していない人が1人以下になった。sakuya: 《過大強化咲夜》で強制的に終局した。
+  // flag: 《勝利の旗印》で強制的に終局した
   const REASON = {
     exhaustive: '流局', forced: '流局', kyuushu: '九種九牌', suufon: '四風連打', suucha: '四家立直', suukaikan: '四開槓',
-    withdraw: '流局（離脱）', sakuya: '強制終局（過大強化咲夜）',
+    withdraw: '流局（離脱）', sakuya: '強制終局（過大強化咲夜）', flag: '強制終局（勝利の旗印）',
   };
 
   const nameOf = (room, seat) => {
@@ -61,7 +62,8 @@
     const cardDora = new Set(r.doraTiles || []);
     const treat = (t) => ({ treat: { kind: asKinds[t], dora: cardDora.has(t) } });
     const used = (t) => (asKinds[t] !== undefined ? asKinds[t] : SM.Tiles.kindOf(t));
-    const handIds = r.hand.some((t) => asKinds[t] !== undefined) ? r.hand.slice().sort((a, b) => used(a) - used(b) || a - b) : r.hand;
+    const handIds = r.hand.some((t) => asKinds[t] !== undefined)
+      ? r.hand.slice().sort((a, b) => SM.Tiles.sortKey(used(a)) - SM.Tiles.sortKey(used(b)) || a - b) : r.hand;
     hand.appendChild(tilesRow(handIds, red, '', false, treat));
     const win = tilesRow([r.winTile], red, 'win-tile', false, treat);
     hand.appendChild(win);
@@ -71,8 +73,16 @@
 
     const dora = document.createElement('div');
     dora.className = 'result-dora';
-    dora.append('ドラ表示 ', tilesRow(r.doraIndicators, red, '', true));
-    if (r.uraIndicators.length) dora.append('　裏ドラ表示 ', tilesRow(r.uraIndicators, red, '', true));
+    // 「ドラ表示」「裏ドラ表示」の文字は、その牌と一緒に折り返す（ドラ表示牌が多い時（《灰の塔》）やスマホの幅で、
+    // 「裏ドラ表示」の文字だけが前の行に残って、裏ドラの牌が表ドラの続きに見えないように）
+    const part = (label, ids) => {
+      const p = document.createElement('span');
+      p.className = 'result-dora__part';
+      p.append(label, tilesRow(ids, red, '', true));
+      return p;
+    };
+    dora.append(part('ドラ表示', r.doraIndicators));
+    if (r.uraIndicators.length) dora.append('　', part('裏ドラ表示', r.uraIndicators));
     box.appendChild(dora);
 
     const yaku = document.createElement('ul');

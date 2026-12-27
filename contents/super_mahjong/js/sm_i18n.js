@@ -10,6 +10,8 @@
 (function () {
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const KEY = 'super_mahjong_lang';
+  // 《バイリンガル》で別の言語の画面にしている間の印（このタブの間だけ。sessionStorage。保存した言語は変えない）
+  const SWAP_KEY = 'super_mahjong_lang_swap';
   const LANGS = { ja: '日本語', zh: '繁體中文' };
 
   function detect() {
@@ -28,7 +30,9 @@
     return /^zh/i.test(nav) ? 'zh' : 'ja';
   }
 
-  const lang = detect();
+  const swapped = (() => { try { return sessionStorage.getItem(SWAP_KEY) === '1'; } catch { return false; } })();
+  const baseLang = detect();
+  const lang = swapped ? (baseLang === 'zh' ? 'ja' : 'zh') : baseLang;
   const zh = lang === 'zh';
 
   if (zh) {
@@ -279,11 +283,13 @@
    */
   function card(def) {
     if (!def) return null;
-    if (!zh) return { name: def.name, text: def.text, type: def.type, jname: null, jlen: 0 };
+    // ruby: カード名の上に小さく出す読み（7777777{{セブンス・セブン}} など。2026-12-20）
+    if (!zh) return { name: def.name, ruby: def.ruby || '', text: def.text, type: def.type, jname: null, jlen: 0 };
     // 訳のあるカードだけ日本語の名前を添える（デッキの「ランダム」のようなカードでないものは添えない）
     const t = load().cardsZh[def.key];
     return {
       name: (t && t.name) || tr(def.name),
+      ruby: t ? t.ruby || '' : def.ruby || '',
       text: (t && t.text) || tr(def.text || ''),
       type: tr(def.type || ''),
       jname: t ? def.name : null,
@@ -415,15 +421,32 @@
 
   function setLang(l) {
     if (!LANGS[l] || l === lang) return;
-    try { localStorage.setItem(KEY, l); } catch { /* 保存できない環境 */ }
+    try { localStorage.setItem(KEY, l); sessionStorage.removeItem(SWAP_KEY); } catch { /* 保存できない環境 */ }
     // ?lang= があると開き直した時にそちらが勝つので外す
     const url = new URL(location.href);
     url.searchParams.delete('lang');
     location.replace(url.toString());
   }
 
+  /**
+   * 《バイリンガル》: on の間は別の言語（日本語 ↔ 繁體中文）の画面にする。変わる時は、サーバーに開き直すことを知らせてから開き直す
+   * （開き直す間は CPU に代わらない。サーバーの room.js の 'reloading'）
+   */
+  let reloading = false;
+  function syncBilingual(on) {
+    if (Boolean(on) === swapped || reloading) return;
+    try {
+      if (on) sessionStorage.setItem(SWAP_KEY, '1'); else sessionStorage.removeItem(SWAP_KEY);
+    } catch { return; }
+    reloading = true;
+    if (SM.Main && SM.Main.state && SM.Main.state.room && SM.Net) SM.Net.send({ type: 'reloading' });
+    setTimeout(() => location.reload(), 150);
+  }
+
   SM.I18n = {
-    lang, zh, LANGS, t: tr, card, cardSearchText, applyStatic, observe, collect, setLang, setNames,
+    lang, zh, LANGS, t: tr, card, cardSearchText, applyStatic, observe, collect, setLang, setNames, syncBilingual,
+    /** 《バイリンガル》で別の言語の画面にしている */
+    swapped,
     /** プレイヤー名などを表示の言語にする（人が付けた名前はそのまま、CPU の名前などは訳す） */
     name: (s) => (isName(s) ? s : tr(s)),
     /** 中国語の表示で訳が見つからなかった文（開発用: コンソールで SuperMahjong.I18n.missing() ） */

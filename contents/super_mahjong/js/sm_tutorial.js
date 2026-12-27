@@ -116,7 +116,7 @@
     SM.Prompt.reset();
     SM.Input.reset();
     SM.Log.clear();
-    for (const id of ['card-play', 'pile-box', 'chooser', 'exit-box']) $(id).hidden = true;
+    for (const id of ['card-play', 'pile-box', 'dora-box', 'chooser', 'exit-box']) $(id).hidden = true;
     SM.Main.state.room = null;
     SM.Main.state.game = null;
     SM.Main.show('screen-lobby');

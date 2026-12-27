@@ -6,7 +6,9 @@
   const $ = (id) => document.getElementById(id);
   const CARDS = window.SM_CARDS || [];
   // 絞り込み（ハプニングなパワーは「パワー」と「ハプニング」のどちらにも入る。
-  // ＋カード（パワー＋・イベント＋・フルパワー＋）は「＋カード」だけに入り、イベント・フルパワーには入らない）
+  // ＋カード（パワー＋・イベント＋・フルパワー＋）は「＋カード」だけに入り、イベント・フルパワーには入らない。
+  // 超・フルパワー（2026-12-23 まではフルパワー＋）は「フルパワー」に入る。C超・フルパワーの《過大強化咲夜》（2026-12-24 まではCフルパワー＋）は
+  // 「フルパワー」と「Cカード」）
   const TYPES = [
     { key: 'all', label: 'すべて', has: () => true },
     { key: 'event', label: 'イベント', has: (c) => c.typeKey === 'event' && !c.plus },
@@ -22,9 +24,9 @@
   const norm = (s) => String(s).normalize('NFKC').toLowerCase()
     .replace(/[ぁ-ゖ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60))
     .replace(/[\s･・·]/g, '');
-  // 中国語の表示では、中国語の名前・テキストでも探せる（日本語でも探せる）
-  const HAY = new Map(CARDS.map((c) => [c.id, norm(`${c.name}\n${c.text}\n${SM.I18n.cardSearchText(c)}`)]));
-  const LOCKED_HAY = new Map(CARDS.map((c) => [c.id, norm(`${c.name}\n${SM.I18n.card(c).name}\n${SM.Cards.LOCKED_TEXT}\n${SM.I18n.t(SM.Cards.LOCKED_TEXT)}`)]));
+  // 中国語の表示では、中国語の名前・テキストでも探せる（日本語でも探せる）。名前のルビ（《世界》の「ザ・ワールド」など）でも探せる
+  const HAY = new Map(CARDS.map((c) => [c.id, norm(`${c.name}\n${c.ruby || ''}\n${c.text}\n${SM.I18n.cardSearchText(c)}`)]));
+  const LOCKED_HAY = new Map(CARDS.map((c) => [c.id, norm(`${c.name}\n${c.ruby || ''}\n${SM.I18n.card(c).name}\n${SM.Cards.LOCKED_TEXT}\n${SM.I18n.t(SM.Cards.LOCKED_TEXT)}`)]));
 
   let type = 'all';
   let built = false;

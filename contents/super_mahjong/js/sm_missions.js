@@ -15,6 +15,10 @@
   const LENGTH = { ikkyoku: '一局戦', tonpuu: '東風戦', hanchan: '半荘戦' };
   // 自分だけに働くルール（ミッションの「自分だけ〇〇状態で」）の説明で、全員のルールの説明（SM.Lobby.CUSTOM_FLAGS）と違うもの
   const SELF_DESC = { yagi: '自分の場にヤギがある状態で局が始まる' };
+  // ミッション専用のルール（全員に働く。カスタムモードには無い。build-missions.mjs の MISSION_RULE_NAMES）: キー → [キー, 名前, 説明]
+  const ALL_RULES = {
+    curry: ['curry', '全員カレー', '全員の場に《「みんなでじゃがいもをむく」》がある状態で局が始まる。普通にツモるたびに調理が進み、10回で《「いただきます」》になって完成'],
+  };
 
   let open = null;          // 開いているミッションのID
   let last = null;          // 最後に挑戦したミッション { id, deckId }（終局画面の「もう一度挑戦」）
@@ -42,17 +46,23 @@
   const needsDeck = (m) => !m.custom || m.custom.deck === 'duelist';
   /** ミッションに出てくるネームドCPU（鏡のCPUは入らない） */
   const cpusOf = (m) => [...new Set(m.seats.filter((s) => s.cpu).map((s) => s.cpu))];
-  /** CPUたちが使うCカード */
-  const cCardsOf = (names) => [...new Set(names.flatMap((n) => (DATA.cpus[n] && DATA.cpus[n].cCards) || []))]
-    .map((k) => CARD_BY_KEY.get(k)).filter(Boolean);
+  /**
+   * CPUたちが使うCカード。Cカードが超化したもの（C超・フルパワー。base が元のCカードの key。《咲夜》→《過大強化咲夜》）も、
+   * 元のCカードと一緒に解放する（2026-12-24）
+   */
+  const cCardsOf = (names) => {
+    const keys = new Set(names.flatMap((n) => (DATA.cpus[n] && DATA.cpus[n].cCards) || []));
+    for (const c of window.SM_CARDS || []) if (c.c === true && c.sup === true && keys.has(c.base)) keys.add(c.key);
+    return [...keys].map((k) => CARD_BY_KEY.get(k)).filter(Boolean);
+  };
   /** クリアしたミッションのCPU（通常の部屋の「CPUを変更」で選べる） */
   const unlockedCpus = () => [...new Set(MISSIONS.filter((m) => isCleared(m.id)).flatMap(cpusOf))];
   // 部屋のコード「CMPLT」（全開放）を使った: どのネームドCPUのデッキにも入っていないCカードも解放する（2026-10-31 相談して決めた）
   const UNLOCK_ALL_KEY = 'super_mahjong_unlock_all';
   const unlockedAll = () => SM.Net && SM.Net.store.get(UNLOCK_ALL_KEY) === '1';
-  /** どのネームドCPUのデッキにも入っていないCカード（ミッションでは解放されない） */
+  /** どのネームドCPUのデッキにも入っていないCカード（ミッションでは解放されない。デッキのCカードが超化したものは解放される） */
   const orphanCCards = () => {
-    const inDecks = new Set(Object.values(DATA.cpus).flatMap((c) => c.cCards || []));
+    const inDecks = new Set(cCardsOf(Object.keys(DATA.cpus)).map((c) => c.key));
     return (window.SM_CARDS || []).filter((c) => c.c === true && !inDecks.has(c.key));
   };
   /** 解放したCカードのID（そのCPUたちが使うCカード。CMPLTを使っていれば、どのデッキにも入っていないCカードも） */
@@ -147,13 +157,14 @@
     return ul;
   }
 
-  /** ミッションのルール（全員に働くカスタムモードのルールと、自分だけに働くルール。どちらも無ければ null） */
+  /** ミッションのルール（全員に働くカスタムモードのルール・ミッション専用のルールと、自分だけに働くルール。どれも無ければ null） */
   function missionRulesList(m) {
     const rows = [];
     if (m.custom) {
       rows.push(['デッキ', SM.Lobby.CUSTOM_DECKS.find(([k]) => k === m.custom.deck)]);
       for (const f of SM.Lobby.CUSTOM_FLAGS.filter(([k]) => m.custom[k])) rows.push(['ルール', f]);
     }
+    for (const key of m.allRules || []) rows.push(['ルール', ALL_RULES[key]]);
     for (const key of m.selfRules || []) {
       const f = SM.Lobby.CUSTOM_FLAGS.find(([k]) => k === key);
       if (f) rows.push(['自分だけ', [f[0], f[1], SELF_DESC[key] || f[2], f[3]]]);
@@ -696,6 +707,79 @@
     }
   }
 
+  // ---- 終局した時、終局画面の前に見せる絵 ----
+  // ミッションの結果に scene（{ imgs, text }。サーバーから）があれば、終局画面に移った時に1回だけ見せる: 1枚目は画面を大きく揺らしながらフェードインし、
+  // 2枚目からは前の絵に重ねてゆっくりフェードインし、最後に文。途中で押すと残りをすぐに出し、出し終わってから押すと終局画面へ
+  const sceneShown = new Set();
+  const SCENE = { load: 6000, shake: 2600, first: 3600, fade: 2800, gap: 900, text: 700, guard: 500 };   // ミリ秒（fade は CSS の opacity と同じ）
+  let sceneSteps = null;   // まだ出していないもの [{ el, wait }]。出し終わったら空。見せていない間は null
+  let sceneTimer = null;
+  let sceneLock = 0;       // この時刻までは押しても何もしない（揺れている間・飛ばした直後）
+
+  async function clearScene(room) {
+    const sc = room && room.missionResult && room.missionResult.scene;
+    const key = room ? `${room.code}:${room.gameNo}` : '';
+    if (!sc || sceneShown.has(key)) return;
+    sceneShown.add(key);
+    // 見せている間は、実績の知らせを待たせる
+    SM.Achievements.hold(true);
+    const box = $('clear-scene');
+    const text = $('clear-scene-text');
+    sceneLock = Infinity;
+    sceneSteps = [];
+    text.textContent = sc.text || '';
+    text.classList.remove('is-on');
+    $('clear-scene-pic').innerHTML = '';
+    $('clear-scene-stage').classList.remove('is-shake');
+    box.classList.remove('is-skip');
+    box.hidden = false;
+    // すべて読み込んでから始める（読めない絵・遅すぎる絵は抜かす）
+    const imgs = (await Promise.all(sc.imgs.map((src) => new Promise((done) => {
+      const img = new Image();
+      img.alt = '';
+      img.onload = () => done(img);
+      img.onerror = () => done(null);
+      setTimeout(() => done(null), SCENE.load);
+      img.src = src;
+    })))).filter(Boolean);
+    if (!imgs.length) { endScene(); return; }
+    $('clear-scene-pic').style.setProperty('--ar', imgs[0].naturalWidth / imgs[0].naturalHeight);
+    $('clear-scene-pic').append(...imgs);
+    void box.offsetWidth;
+    imgs[0].classList.add('is-on');
+    $('clear-scene-stage').classList.add('is-shake');
+    sceneLock = performance.now() + SCENE.shake;
+    sceneSteps = [
+      ...imgs.slice(1).map((el, i) => ({ el, wait: i ? SCENE.fade + SCENE.gap : SCENE.first })),
+      { el: text, wait: imgs.length > 1 ? SCENE.fade + SCENE.text : SCENE.first },
+    ];
+    nextStep();
+  }
+
+  function nextStep() {
+    if (!sceneSteps || !sceneSteps.length) return;
+    sceneTimer = setTimeout(() => {
+      sceneSteps.shift().el.classList.add('is-on');
+      nextStep();
+    }, sceneSteps[0].wait);
+  }
+
+  function pressScene() {
+    if (!sceneSteps || performance.now() < sceneLock) return;
+    if (!sceneSteps.length) { endScene(); return; }
+    clearTimeout(sceneTimer);
+    $('clear-scene').classList.add('is-skip');
+    for (const { el } of sceneSteps) el.classList.add('is-on');
+    sceneSteps = [];
+    sceneLock = performance.now() + SCENE.guard;
+  }
+
+  function endScene() {
+    sceneSteps = null;
+    $('clear-scene').hidden = true;
+    SM.Achievements.hold(false);
+  }
+
   // ---- 待機室の「CPUを変更」 ----
   let pickSeat = -1;
   function openCpuPicker(seat, current) {
@@ -748,11 +832,14 @@
     $('treasure').addEventListener('click', closeTreasure);
     document.addEventListener('keydown', (e) => { if (!$('treasure').hidden && ['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); closeTreasure(); } });
     window.addEventListener('resize', layoutTreasure);
+    // 終局画面の前の絵: 押すと残りをすぐに出す・終わっていれば閉じる
+    $('clear-scene').addEventListener('click', pressScene);
+    document.addEventListener('keydown', (e) => { if (!$('clear-scene').hidden && ['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); if (!e.repeat) pressScene(); } });
   }
 
   SM.Missions = {
     init, render, visible, progress, isCleared, unlockedCpus, unlockedCIds, cpuIcon, bgmOf, finalBlock, retry, openCpuPicker, isFirstDaily,
-    showInterlude, afterResult,
+    showInterlude, afterResult, clearScene,
     get: (id) => BY_ID.get(id) || null,
     /** すべてのミッションのID（部屋のコード「CMPLT」で、すべてクリア済みにする時） */
     allIds: () => MISSIONS.map((m) => m.id),

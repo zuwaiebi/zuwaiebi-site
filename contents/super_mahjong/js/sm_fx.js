@@ -156,8 +156,10 @@
       col.appendChild(tile);
       const num = document.createElement('div');
       num.className = 'fx-compare__num';
-      const isNum = x.kind !== null && x.kind !== undefined && x.kind < 27;
-      num.textContent = x.label ? '' : isNum ? String((x.kind % 9) + 1) : '数牌でない';
+      // 数牌の数字（0・10 も）
+      const n = x.kind !== null && x.kind !== undefined ? SM.Tiles.numOf(x.kind) : null;
+      const isNum = n !== null;
+      num.textContent = x.label ? '' : isNum ? String(n) : '数牌でない';
       if (!isNum) num.classList.add('is-none');
       col.appendChild(num);
       const name = document.createElement('div');

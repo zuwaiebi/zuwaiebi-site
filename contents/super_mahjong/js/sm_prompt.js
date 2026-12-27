@@ -111,6 +111,38 @@
   /** ウィンドウの見出しを押した時に詳しく見るカード */
   const sourceCid = (p) => (p.source && p.source.cid) || (p.about && p.about.cid) || null;
 
+  /** 席ごとに分けて並べる時（bySeat）の席の順: 自分から手番の順（逆回り中は逆）。席の分からない項目は最後 */
+  function seatOrder(items) {
+    const game = SM.Main.state.game;
+    const n = game ? game.n : 4;
+    const me = game ? game.you : 0;
+    const off = (s) => {
+      const d = (s - me + n) % n;
+      return game && game.dir === -1 ? (n - d) % n : d;
+    };
+    return [...new Set(items.map((it) => it.owner))].sort((a, b) => (a === undefined) - (b === undefined) || off(a) - off(b));
+  }
+
+  /** 席ごとに分けて並べる時の見出し（アイコン・名前・自分から見た位置） */
+  function seatHead(seat) {
+    const game = SM.Main.state.game;
+    const head = document.createElement('div');
+    head.className = 'prompt__group-head';
+    head.appendChild(SM.Icons.el(SM.Main.seatIcon(seat)));
+    const name = document.createElement('span');
+    // 人のプレイヤー名は中国語の表示でも訳さない（sm_i18n.js の data-i18n-names）
+    name.dataset.i18nNames = '';
+    name.textContent = SM.Main.seatName(seat);
+    head.appendChild(name);
+    const rel = document.createElement('span');
+    rel.className = 'prompt__group-rel';
+    // 位置の言葉と括弧は別の文字の塊にする（中国語の表示で「対面」だけを訳す）
+    if (game && seat === game.you) rel.textContent = '（あなた）';
+    else if (game) rel.append('（', SM.Table.relName(game, seat), '）');
+    head.appendChild(rel);
+    return head;
+  }
+
   function itemEl(p, it, i, onPick) {
     let e;
     if (it.cid !== undefined) {
@@ -133,7 +165,7 @@
       return e;
     }
     if (it.tile !== undefined) {
-      e = SM.Tiles.el(it.tile, { size: 'hand', mask: it.tile === null || Boolean(SM.Main.state.game && SM.Main.state.game.maskAll), red: SM.Main.state.game ? SM.Main.state.game.red : true });
+      e = SM.Tiles.el(it.tile, { size: 'hand', mask: it.tile === null || SM.Tiles.maskedIn(SM.Main.state.game, it.tile), red: SM.Main.state.game ? SM.Main.state.game.red : true });
       e.classList.add('prompt-item', 'prompt-item--tile');
       // 選べない牌は灰色で見せるだけ
       if (it.disabled) e.classList.add('is-disabled');
@@ -214,7 +246,23 @@
       const confirmBtn = document.createElement('button');
       const refresh = () => {
         els.forEach((e, i) => e.classList.toggle('is-selected', selected.has(i)));
-        confirmBtn.disabled = selected.size < min || selected.size > max;
+        // 順番を選ぶ問い合わせ（ordered。《超・技術立国ニッポン》で山の先頭に戻す順など）は、押した順の番号を項目に出す
+        if (p.ordered) {
+          const order = [...selected];
+          els.forEach((e, i) => {
+            let badge = e.querySelector(':scope > .prompt-item__order');
+            const k = order.indexOf(i);
+            if (k < 0) { if (badge) badge.remove(); return; }
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.className = 'prompt-item__order';
+              e.appendChild(badge);
+            }
+            badge.textContent = String(k + 1);
+          });
+        }
+        // 何も選ばない時は「選ばない」で送る（選ばなくてもよい時も、何も選ばずに「決定」は押せない）
+        confirmBtn.disabled = selected.size < Math.max(min, 1) || selected.size > max;
         confirmBtn.textContent = max > 1 ? `決定（${selected.size}/${max}）` : '決定';
       };
       const onPick = (i) => {
@@ -224,18 +272,38 @@
         else if (selected.size < max) selected.add(i);
         refresh();
       };
-      items.forEach((it, i) => {
-        // 《陰陽師》で他家の手番を代わりに行う時（asSeat）は、切る牌の後のカード・行動を次の行から並べる
-        if (p.asSeat !== undefined && i > 0 && it.tile === undefined && items[i - 1].tile !== undefined) {
-          const br = document.createElement('div');
-          br.className = 'prompt__break';
-          row.appendChild(br);
+      if (p.bySeat) {
+        // 席ごとに分けて並べる（《銛ガール》《河拾い》など、全員・他家の河から牌を選ぶ時。どの席の河の牌か分かるように）。
+        // 自分から手番の順に、見出し（アイコン・名前・自分から見た位置）の下にその席の項目を並べる
+        for (const seat of seatOrder(items)) {
+          const group = document.createElement('div');
+          group.className = 'prompt__group';
+          if (seat !== undefined) group.appendChild(seatHead(seat));
+          const r = document.createElement('div');
+          r.className = 'prompt__items';
+          items.forEach((it, i) => {
+            if (it.owner !== seat) return;
+            const e = itemEl(p, it, i, onPick);
+            els[i] = e;
+            r.appendChild(e);
+          });
+          group.appendChild(r);
+          body.appendChild(group);
         }
-        const e = itemEl(p, it, i, onPick);
-        els.push(e);
-        row.appendChild(e);
-      });
-      body.appendChild(row);
+      } else {
+        items.forEach((it, i) => {
+          // 《陰陽師》で他家の手番を代わりに行う時（asSeat）は、切る牌の後のカード・行動を次の行から並べる
+          if (p.asSeat !== undefined && i > 0 && it.tile === undefined && items[i - 1].tile !== undefined) {
+            const br = document.createElement('div');
+            br.className = 'prompt__break';
+            row.appendChild(br);
+          }
+          const e = itemEl(p, it, i, onPick);
+          els.push(e);
+          row.appendChild(e);
+        });
+        body.appendChild(row);
+      }
       const acts = document.createElement('div');
       acts.className = 'prompt__actions';
       if (p.kind === 'reaction') {
@@ -256,13 +324,16 @@
         end.addEventListener('click', () => send(p, { pick: [] }));
         acts.appendChild(end);
       } else {
-        if (max > 1 || min === 0) {
+        // 「決定」は2つ以上選べる時だけ（1つだけ選ぶ時は、項目を押すとその場で決まる）
+        if (max > 1) {
           confirmBtn.className = 'main-button';
           confirmBtn.addEventListener('click', () => send(p, { pick: [...selected] }));
           acts.appendChild(confirmBtn);
           refresh();
         }
-        if (min === 0 && max === 1) {
+        // 選ばなくてもよい時は「選ばない」（何も選ばずに「決定」を押すと選ばないのと同じになって紛らわしいので、
+        // 何も選ばない時はいつもこのボタン。2026-12-23 ユーザー指定）
+        if (min === 0) {
           const skip = document.createElement('button');
           skip.className = 'sub-button';
           skip.textContent = '選ばない';

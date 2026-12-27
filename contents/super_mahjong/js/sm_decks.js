@@ -5,13 +5,14 @@
   const $ = (id) => document.getElementById(id);
   // 保存: [{ id, name, fp: カードのkey|null, cards: { カードのkey: 枚数 } }]（CSVの並びが変わっても困らないようkeyで覚える）
   const STORE_KEY = 'super_mahjong_decks';
+  const HIDE_BANNED_KEY = 'super_mahjong_deck_hide_banned';   // デッキ編集の「使用不可カードを表示しない」（'1' なら表示しない）
   const PICK_KEY = 'super_mahjong_deck_pick';   // 待機室で使うデッキの id
 
   // 推奨ルール（サーバーの decks.js と同じ）
   const DECK_MIN = 60;
   const SAME_NAME_MAX = 3;
   // 上限が SAME_NAME_MAX より少ないカード { カード名: 枚数 }
-  const NAME_LIMITS = { '「天和・地和」': 1, '3つの願い': 1, ジャッジメント: 1 };
+  const NAME_LIMITS = { '「天和・地和」': 1, '3つの願い': 1, 審判: 1, オロバスの指先: 1 };
   const sameNameMax = (name) => NAME_LIMITS[name] ?? SAME_NAME_MAX;
   const UNLIMITED_NAMES = ['カチコミ', '目からビーム', '否認'];
   const BANNED_NAMES = ['おばさん'];
@@ -46,9 +47,9 @@
   const copyMax = (c) => (c === RANDOM || c === DELETED ? TOTAL_MAX : COPY_MAX);
   /** デッキ編集で増やせないカード（まだ解放していないCカードと「削除されたカード」） */
   const cantAdd = (c) => c === DELETED || isLockedC(c);
-  // デッキのフルパワーとして選べるもの（すべてのフルパワー。《ネクロノミコン》のように、ゲーム開始時のフルパワーとして
-  // 選べないものも選べるが、推奨ルールには合わない（isBannedFp））
-  // フルパワー＋（《過大強化咲夜》。《咲夜》からだけ出る）は選べない
+  // デッキのフルパワーとして選べるもの（すべてのフルパワー。《ネクロノミコン》・超・フルパワーのように、ゲーム開始時の
+  // フルパワーとして選べないものも選べるが、推奨ルールには合わない（isBannedFp））
+  // ＋のフルパワーは選べない（C超・フルパワーの《過大強化咲夜》は、2026-12-24 から超・フルパワーと同じく選べる。Cカードなので解放したものだけ）
   const FULLS = ALL.filter((c) => c.typeKey === 'full' && !c.plus);
   const BY_ID = new Map([...ALL, RANDOM, DELETED].map((c) => [c.id, c]));
   const BY_KEY = new Map([...ALL, RANDOM, DELETED].map((c) => [c.key, c]));
@@ -57,8 +58,9 @@
   for (const c of CARDS) NAME_KINDS.set(c.name, (NAME_KINDS.get(c.name) || 0) + 1);
   // 使用不可: 《おばさん》と、ミッションモード用のCカード（Cイベント・Cパワー・Cフルパワー。c: true）
   const isBanned = (c) => BANNED_NAMES.includes(c.name) || c.c === true;
-  // 推奨ルールでデッキのフルパワーにできない: Cフルパワーと、ゲーム開始時のフルパワーとして選べない《ネクロノミコン》
-  const isNotSelectable = (c) => c.text.includes('ゲーム開始時のフルパワーとして選べない');
+  // 推奨ルールでデッキのフルパワーにできない: Cフルパワーと、ゲーム開始時のフルパワーとして選べない《ネクロノミコン》・
+  // 超・フルパワー（sup。2026-12-23。サーバーの cards/index.js の isNotSelectableFull）
+  const isNotSelectable = (c) => c.sup === true || c.text.includes('ゲーム開始時のフルパワーとして選べない');
   const isBannedFp = (c) => isBanned(c) || isNotSelectable(c);
   // Cカードは、ミッションをクリアして解放したものだけデッキに入れられる（SM.Missions。部屋のホストが解放していなくてもよい）
   const myUnlocked = () => (SM.Missions ? SM.Missions.unlockedCIds() : []);
@@ -287,7 +289,8 @@
 
   /** フルパワーを選ぶ画面のカードの詳細に出す、推奨ルールで使えるか（使えるものは何も出さない） */
   function fpLimitText(c) {
-    if (c.c) return 'ミッションモード用のCフルパワーです。推奨ルールでは使えません（制限なしの部屋なら使えます）';
+    // C超・フルパワー（《過大強化咲夜》。2026-12-24）は「C超・フルパワー」と書く
+    if (c.c) return c.sup ? 'ミッションモード用のC超・フルパワーです。推奨ルールでは使えません（制限なしの部屋なら使えます）' : 'ミッションモード用のCフルパワーです。推奨ルールでは使えません（制限なしの部屋なら使えます）';
     if (isNotSelectable(c)) return '推奨ルールでは使えません（制限なしの部屋なら使えます）';
     return '';
   }
@@ -482,23 +485,33 @@
   // デッキ編集の並び: 推奨ルールで使用不可のカード（《おばさん》とCカード）は最後にまとめる
   const GRID_CARDS = [...EDIT_CARDS.filter((c) => !isBanned(c)), ...EDIT_CARDS.filter((c) => isBanned(c))];
 
+  // 「使用不可カードを表示しない」（2026-12-27 ユーザー指定）。カードの一覧とフルパワーを選ぶ画面で同じ設定を使い、ブラウザに覚える
+  const hideBanned = () => SM.Net.store.get(HIDE_BANNED_KEY) === '1';
+  const hideBoxes = () => [$('deck-edit-hide-banned'), $('deck-fp-hide-banned')];
+  const syncHideBoxes = () => { for (const b of hideBoxes()) b.checked = hideBanned(); };
+
   function renderGrid() {
     const grid = $('deck-edit-grid');
     grid.innerHTML = '';
     const q = norm($('deck-edit-filter').value);
     const only = $('deck-edit-only').checked;
+    const hide = hideBanned();
+    let hidden = 0;
     for (const c of GRID_CARDS) {
       if (only && !edit.deck.counts[c.id]) continue;
-      // 中国語の表示では中国語の名前でも探せる
-      if (q && !norm(c.name).includes(q) && !norm(SM.I18n.card(c).name).includes(q)) continue;
+      // 中国語の表示では中国語の名前でも探せる。名前のルビ（《世界》の「ザ・ワールド」など）でも探せる
+      if (q && !norm(c.name).includes(q) && !norm(c.ruby || '').includes(q) && !norm(SM.I18n.card(c).name).includes(q)) continue;
       // まだ解放していないCカードと「削除されたカード」は出さない（前から入っている分は、減らせるように出す）
       if (cantAdd(c) && !edit.deck.counts[c.id]) continue;
+      // 「使用不可カードを表示しない」の時も、デッキに入っている分は減らせるように出す
+      if (hide && isBanned(c) && !edit.deck.counts[c.id]) { hidden++; continue; }
       grid.appendChild(gridItem(c));
     }
     if (!grid.childNodes.length) {
       const p = document.createElement('p');
       p.className = 'deck-edit__empty';
-      p.textContent = only && !q ? 'まだカードを入れていません。「入れたカードだけ」を外すと、すべてのカードから選べます。' : '見つかりません';
+      p.textContent = only && !q ? 'まだカードを入れていません。「入れたカードだけ」を外すと、すべてのカードから選べます。'
+        : hidden ? '見つかりません（使用不可カードは表示していません）' : '見つかりません';
       grid.appendChild(p);
     }
     repaintGrid();
@@ -606,22 +619,29 @@
   }
 
   // ---- フルパワーを選ぶ ----
-  // 並びはデッキ編集と同じく、推奨ルールで使用不可のフルパワー（Cフルパワーと《ネクロノミコン》）を最後にまとめる
+  // 並びはデッキ編集と同じく、推奨ルールで使用不可のフルパワー（Cフルパワー・《ネクロノミコン》・超・フルパワー）を最後にまとめる
   const FP_GRID = [...FULLS.filter((c) => !isBannedFp(c)), ...FULLS.filter((c) => isBannedFp(c))];
 
   function openFp() {
+    renderFp();
+    $('deck-fp').hidden = false;
+  }
+
+  function renderFp() {
     const grid = $('deck-fp-grid');
     grid.innerHTML = '';
+    const hide = hideBanned();
     for (const c of FP_GRID) {
       // まだ解放していないCフルパワーは出さない（今のフルパワーなら出す）
       if (isLockedC(c) && !(edit && edit.deck.fp === c.id)) continue;
+      if (hide && isBannedFp(c) && !(edit && edit.deck.fp === c.id)) continue;
       const el = SM.Cards.el(c.id, {
         size: 'mini',
         cls: edit && edit.deck.fp === c.id ? 'is-current' : '',
         onClick: () => SM.Cards.showDetail(c.id, { extra: fpNote(c), actions: [{ label: 'これに決める', onClick: () => chooseFp(c.id) }] }),
       });
       if (isBannedFp(c)) {
-        // Cフルパワーと《ネクロノミコン》は推奨ルールでは使えない（制限なしの部屋だけ）
+        // Cフルパワー・《ネクロノミコン》・超・フルパワーは推奨ルールでは使えない（制限なしの部屋だけ）
         const box = document.createElement('div');
         box.className = 'card-count deck-card';
         box.appendChild(el);
@@ -632,7 +652,6 @@
         grid.appendChild(box);
       } else grid.appendChild(el);
     }
-    $('deck-fp').hidden = false;
   }
 
   /** フルパワーの詳細の下に出す、推奨ルールで使えない時の知らせ（使えるものは null） */
@@ -737,6 +756,16 @@
     $('deck-edit-name').addEventListener('input', () => { if (edit) edit.dirty = true; });
     $('deck-edit-filter').addEventListener('input', renderGrid);
     $('deck-edit-only').addEventListener('change', renderGrid);
+    syncHideBoxes();
+    for (const b of hideBoxes()) {
+      b.addEventListener('change', () => {
+        SM.Net.store.set(HIDE_BANNED_KEY, b.checked ? '1' : '0');
+        syncHideBoxes();
+        if (!edit) return;
+        renderGrid();
+        if (!$('deck-fp').hidden) renderFp();
+      });
+    }
     $('deck-edit-fp').addEventListener('click', openFp);
     $('deck-edit-zero').addEventListener('click', () => {
       if (!edit || !window.confirm(SM.I18n.t('デッキのカードをすべて0枚にしますか？'))) return;

@@ -3,9 +3,13 @@
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const $ = (id) => document.getElementById(id);
   const T = () => SM.Tiles;
-  // 謎ジャム: 卓に見えている牌すべてが？になる（render の間だけ。和了画面などの牌には効かない）
+  // 謎ジャム: 卓に見えている牌すべてが？になる（render の間だけ。和了画面などの牌には効かない）。
+  // 《壊れた王冠》（maskOut）: 自分の手牌（ownHand）以外の牌が？になる
   let maskAll = false;
-  const tileEl = (id, o) => (maskAll && id !== null && id !== undefined ? T().el(id, { ...o, mask: true }) : T().el(id, o));
+  let maskOut = false;
+  let ownHand = new Set();
+  const masked = (id) => id !== null && id !== undefined && (maskAll || (maskOut && !ownHand.has(id)));
+  const tileEl = (id, o) => (masked(id) ? T().el(id, { ...o, mask: true }) : T().el(id, o));
 
   const WIND = ['東', '南', '西', '北'];
   const POS4 = ['bottom', 'right', 'top', 'left'];
@@ -102,7 +106,7 @@
       return true;
     };
     if (changed('head', [seatInfo, p.wind, p.score, p.riichi, p.out, p.cards.handCount])) renderHead(game, panel, p, seatInfo, self);
-    if (changed('field', [p.cards.field, p.cards.hand])) renderField(game, panel, p, self);
+    if (changed('field', [p.cards.field, p.cards.hand, p.cards.slots])) renderField(game, panel, p, self);
     if (changed('river', [p.discards, Boolean(game.lastDiscard && game.lastDiscard.seat === p.seat)])) renderRiver(game, panel, p, size);
     if (changed('melds', [p.hand, p.shown, p.handCount, p.kita, p.melds, p.held, p.altCount, p.glued])) renderMelds(game, panel, p, self);
   }
@@ -166,7 +170,8 @@
     }
     field.innerHTML = '';
     field.hidden = !game.cardsEnabled;
-    const slots = Math.max(game.slots || 5, p.cards.field.length);
+    // 席ごとのスロットの数（《肉体改造》で失った分を除く。前の版のサーバーは送らないので卓全体の数）
+    const slots = Math.max(p.cards.slots ?? game.slots ?? 5, p.cards.field.length);
     field.classList.toggle('is-wide', slots > 5);
     for (let i = 0; i < slots; i++) {
       const c = p.cards.field[i];
@@ -174,7 +179,7 @@
       // カードごとに変わる数（残り回数など。c.unit はその単位で、《光の護封剣》《はめつのねがい》の残りの巡は「巡」）も出す
       if (c) {
         field.appendChild(SM.Cards.el(c.cid, {
-          size: 'tiny', count: c.n, unit: c.unit, cls: c.force ? 'is-force' : '', onClick: () => SM.Cards.showDetail(c.cid, { note: c.note, count: c.n }),
+          size: 'tiny', count: c.n, unit: c.unit, fmt: c.fmt, cls: c.force ? 'is-force' : '', onClick: () => SM.Cards.showDetail(c.cid, { note: c.note, count: c.n }),
         }));
       } else {
         const e = document.createElement('div');
@@ -196,7 +201,7 @@
       label.textContent = '手札';
       seen.appendChild(label);
       for (const c of p.cards.hand) {
-        seen.appendChild(SM.Cards.el(c.cid, { size: 'tiny', count: c.n, unit: c.unit, onClick: () => SM.Cards.showDetail(c.cid, { count: c.n }) }));
+        seen.appendChild(SM.Cards.el(c.cid, { size: 'tiny', count: c.n, unit: c.unit, fmt: c.fmt, onClick: () => SM.Cards.showDetail(c.cid, { count: c.n }) }));
       }
     } else if (seen) seen.remove();
   }
@@ -258,10 +263,25 @@
     if (partChanged('dora', game.doraIndicators)) {
       const dora = $('center-dora');
       dora.innerHTML = '';
-      for (let i = 0; i < Math.max(5, game.doraIndicators.length); i++) {
+      // 6枚目以降（カードの効果で増えたドラ表示牌）は省略して「+残りの枚数」にし、押すとすべてを見せる（2026-12-26 ユーザー指定）
+      for (let i = 0; i < DORA_SHOWN; i++) {
         const t = game.doraIndicators[i];
         dora.appendChild(tileEl(t === undefined ? null : t, { red: game.red, size: 'sm', plain: true }));
       }
+      const more = game.doraIndicators.length - DORA_SHOWN;
+      if (more > 0) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dora-more';
+        b.textContent = `+${more}`;
+        b.title = 'ドラ表示牌をすべて見る';
+        b.setAttribute('aria-label', b.title);
+        // 作り直さなかった時も、押した時の最新のドラ表示牌を見せる
+        b.addEventListener('click', () => showDora(lastGame));
+        dora.appendChild(b);
+      }
+      // 開いている間に増えたら描き直す（局が変わって5枚以下に戻ったら閉じる）
+      if (!$('dora-box').hidden) { if (more > 0) showDora(game); else $('dora-box').hidden = true; }
     }
     const cards = $('center-cards');
     setHidden(cards, !game.cardsEnabled);
@@ -302,6 +322,16 @@
       SM.Cards.linkify(li, `${e.owner !== null && e.owner !== undefined ? `${SM.I18n.name(SM.Main.seatName(e.owner))}: ` : ''}${SM.I18n.t(e.name)}${e.desc ? `（${SM.I18n.t(e.desc)}）` : ''}`);
       eff.appendChild(li);
     }
+  }
+
+  /** 中央の枠に出すドラ表示牌の数（槓で増える分まで。6枚目以降はカードの効果で増えたもので、#dora-box で見せる） */
+  const DORA_SHOWN = 5;
+  /** ドラ表示牌をすべて見せる */
+  function showDora(game) {
+    const body = $('dora-body');
+    body.innerHTML = '';
+    for (const t of game.doraIndicators) body.appendChild(tileEl(t, { red: game.red, plain: true }));
+    $('dora-box').hidden = false;
   }
 
   function showPile(game) {
@@ -479,10 +509,10 @@
       slot.appendChild(e);
       return;
     }
-    slot.appendChild(T().kindEl(next.kind || 0, { size: 'hand', red: Boolean(next.red), mask: maskAll || Boolean(next.unknown), shine: true }));
+    slot.appendChild(T().kindEl(next.kind || 0, { size: 'hand', red: Boolean(next.red), mask: maskAll || maskOut || Boolean(next.unknown), shine: true }));
   }
 
-  // 《タイムアタック》（ザ・ワールド・スタープラチナも）の残り時間。サーバーの timeAttack.left を受け取った時から数え下げる
+  // 《タイムアタック》（世界・星の白金も）の残り時間。サーバーの timeAttack.left を受け取った時から数え下げる
   let taEnd = 0;
   let taTimer = null;
   function renderTimeAttack(ta) {
@@ -528,8 +558,8 @@
     const game = withOut(serverGame);
     renderTimeAttack(game.timeAttack);
     T().setView(game);
-    viewKey = JSON.stringify([game.you, game.n, game.dir, game.red, game.cardsEnabled, game.slots, game.maskAll,
-      game.tiles, game.reds, game.blues, game.allDora, game.doraKinds, game.doraTiles, game.asKinds]);
+    viewKey = JSON.stringify([game.you, game.n, game.dir, game.red, game.cardsEnabled, game.slots, game.maskAll, game.maskOutside,
+      game.tiles, game.reds, game.blues, game.allDora, game.doraKinds, game.doraTiles, game.asKinds, game.sps]);
     // 他の人が割り込み・鳴きを考えている間（自分は何も聞かれていない時）は、画面の中央に「他プレイヤーが思考中…」
     setHidden($('thinking'), !(game.othersThinking && !game.prompt));
     const table = $('table');
@@ -538,12 +568,17 @@
     const used = new Set(game.players.map((p) => posOf(game, p.seat)));
     ['bottom', 'right', 'top', 'left'].forEach((pos) => setHidden($(`seat-${pos}`), !used.has(pos)));
     maskAll = Boolean(game.maskAll);
+    maskOut = !maskAll && Boolean(game.maskOutside);
+    const me = game.players[game.you];
+    ownHand = new Set(maskOut && me ? [...(me.hand || []), me.drawn].filter((t) => t !== null && t !== undefined) : []);
     try {
       game.players.forEach((p) => renderPanel(game, room, p));
       renderCenter(game);
       renderHand(game);
     } finally {
       maskAll = false;
+      maskOut = false;
+      ownHand = new Set();
     }
   }
 
@@ -596,7 +631,8 @@
       }
       else if (e.type === 'cardPlay') {
         const who = SM.Main.seatName(e.seat);
-        SM.Cards.showPlayed(e.cid, `${SM.I18n.name(who)}${SM.I18n.t(e.reaction ? 'の割り込み' : 'がプレイ')}`, SM.Icons.targetLine(e.seat, e.shown, e.reactTo));
+        const verb = e.replay ? 'がプレイし直した' : e.reaction ? 'の割り込み' : 'がプレイ';
+        SM.Cards.showPlayed(e.cid, `${SM.I18n.name(who)}${SM.I18n.t(verb)}`, SM.Icons.targetLine(e.seat, e.shown, e.reactTo));
       } else if (e.type === 'happening') {
         SM.Cards.showPlayed(e.cid, `${SM.Main.seatName(e.seat)}のハプニング！`);
       } else if (e.type === 'powerTrigger') {
@@ -637,5 +673,5 @@
     if (lastGame) render(lastGame, lastRoom);
   }
 
-  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND };
+  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND, relName };
 })();

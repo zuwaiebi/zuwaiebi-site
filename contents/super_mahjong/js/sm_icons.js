@@ -81,12 +81,20 @@
     return list[h % list.length].id;
   }
 
+  /** アイコンの画像の場所（カードの絵・報酬・ネームドCPU。画像が無ければ null） */
+  function srcOf(id) {
+    if (!id) return null;
+    if (IMG.has(id)) return IMG_DIR + encodeURIComponent(IMG.get(id));
+    const reward = rewardOf(id) || cpuIconOf(id);
+    return (reward && reward.src) || null;
+  }
+
   /** アイコン要素（id が無ければ空の枠。画像がまだ無い報酬のアイコンは名前の1文字目） */
   function el(id, cls) {
     const span = document.createElement('span');
     span.className = `picon${cls ? ` ${cls}` : ''}`;
     const reward = id && !IMG.has(id) ? rewardOf(id) || cpuIconOf(id) : null;
-    const src = id && IMG.has(id) ? IMG_DIR + encodeURIComponent(IMG.get(id)) : reward && reward.src;
+    const src = srcOf(id);
     if (src) {
       const i = document.createElement('img');
       i.src = src;
@@ -183,7 +191,15 @@
       b.appendChild(el(id));
       const cap = document.createElement('span');
       cap.className = 'icon-choice__name';
-      cap.textContent = locked ? `🔒${name}` : name;
+      // 手に入れていない報酬は名前の前に🔒。中国語の時に名前を辞書で訳せるように、🔒は名前と別の文字の塊にする（2026-12-24。
+      // 前は「🔒たけし」で1つの塊だったので辞書の「たけし」に当たらず、日本語のまま出ていた）
+      if (locked) {
+        const lock = document.createElement('span');
+        lock.className = 'icon-choice__lock';
+        lock.textContent = '🔒';
+        cap.appendChild(lock);
+      }
+      cap.append(name);
       b.appendChild(cap);
       if (locked) {
         b.disabled = true;
@@ -230,5 +246,5 @@
     $('icon-picker').addEventListener('click', (e) => { if (e.target.id === 'icon-picker') $('icon-picker').hidden = true; });
   }
 
-  SM.Icons = { init, mine, el, nameTag, targetLine, targetText, openPicker, LIST };
+  SM.Icons = { init, mine, el, srcOf, nameTag, targetLine, targetText, openPicker, LIST };
 })();

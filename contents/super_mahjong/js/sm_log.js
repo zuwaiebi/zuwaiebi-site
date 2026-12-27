@@ -14,6 +14,8 @@
   function text(e) {
     switch (e.type) {
       case 'cardPlay': {
+        // 場のフルパワーを超化してプレイし直した時（オロバスの指先）
+        if (e.replay) return `${who(e.seat)}が${cardName(e.cid)}をプレイし直した`;
         const target = SM.Icons.targetText(e.shown, e.reactTo);
         return `${who(e.seat)}が${e.hidden && !e.cid ? 'カード' : cardName(e.cid)}を${e.reaction ? '割り込みで' : ''}プレイ${target ? `（${target}）` : ''}`;
       }

@@ -1,6 +1,8 @@
 // 牌の表示。SVGで自作描画し、data/tile_img/<名前>.png があればそちらに差し替える。
 // 名前: 1m..9m, 1p..9p, 1s..9s, 1z..7z(東南西北白發中), 1f..4f(春夏秋冬)。赤ドラは後ろに r（5mr・3pr・1zr など）、
-// 青ドラ（最終兵器・激辛パフェ）は後ろに b（5mb・1zb など）、オールマイティ牌は joker（赤ドラなら jokerr、青ドラなら jokerb）、裏面は back
+// 青ドラ（最終兵器・激辛パフェ）は後ろに b（5mb・1zb など）、オールマイティ牌は joker（赤ドラなら jokerr、青ドラなら jokerb）、裏面は back。
+// オリジナル牌（カードの効果でだけ出る。2026-12-20）: Zm・Zp・Zs（0萬・0筒・0索）、Tm・Tp・Ts（10萬・10筒・10索）、8z（月牌）、
+// 1o（おっ牌）・2o（おっ牌の「おっsp」の絵。サーバーの sps。見た目だけ）
 (function () {
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
 
@@ -26,18 +28,45 @@
   let allDora = false;
   // オールマイティ牌に変化した牌の牌種（大器晩成など）
   const JOKER = 38;
+  // オリジナル牌の牌種: 0萬・0筒・0索（39〜41）、10萬・10筒・10索（42〜44）、おっ牌、月牌
+  const ZERO = 39, TEN = 42, OPAI = 45, MOON = 46;
+  // おっ牌のうち「おっsp」の絵の牌（サーバーから届く。手牌に加わった時に 8.1% で変わる）
+  let sps = new Set();
+  /** 数牌の数字（0〜10）。数牌でなければ null */
+  function numOf(k) {
+    if (k < 27) return (k % 9) + 1;
+    if (k >= ZERO && k < ZERO + 3) return 0;
+    if (k >= TEN && k < TEN + 3) return 10;
+    return null;
+  }
+  // 並べる順（サーバーの tiles.js の sortKey と同じ）: 萬子 0〜10・筒子 0〜10・索子 0〜10・東南西北白發中・月・春夏秋冬・おっ・オールマイティ
+  const POS = {};
+  [0, 1, 2].forEach((s) => { for (let n = 0; n <= 10; n++) POS[n === 0 ? ZERO + s : n === 10 ? TEN + s : s * 9 + n - 1] = s * 11 + n; });
+  [27, 28, 29, 30, 31, 32, 33, MOON, 34, 35, 36, 37, OPAI, JOKER].forEach((k, i) => { POS[k] = 33 + i; });
+  const sortKey = (k) => (POS[k] !== undefined ? POS[k] : 100 + k);
+  // 名前の1文字目の数字（Z は 0、T は 10）
+  const numChar = (c) => (c === 'Z' ? 0 : c === 'T' ? 10 : Number(c));
   // 光沢・切り替えの周期。描き直した牌どうしでも動きがそろうよう、周期の途中から始める
   const SHINE_MS = 3600;
   const FADE_MS = 4000;
   const phase = (period) => `${-(Date.now() % period)}ms`;
 
+  /** 牌の名前（印なし）。おっ牌は「おっsp」の絵なら 2o */
+  function baseName(id, k) { return k === OPAI && kindOf(id) === OPAI && sps.has(id) ? '2o' : kindNameOf(k); }
   function nameOf(id, useRed) {
-    return kindNameOf(kindOf(id)) + mark(id, useRed);
+    return baseName(id, kindOf(id)) + mark(id, useRed);
   }
-  function kindName(k) { return k >= 27 ? `${k - 26}z` : `${(k % 9) + 1}${SUITS[Math.floor(k / 9)]}`; }
+  function kindName(k) {
+    if (k >= ZERO && k < ZERO + 3) return `Z${SUITS[k - ZERO]}`;
+    if (k >= TEN && k < TEN + 3) return `T${SUITS[k - TEN]}`;
+    if (k === MOON) return '8z';
+    if (k === OPAI) return '1o';
+    return k >= 27 ? `${k - 26}z` : `${(k % 9) + 1}${SUITS[Math.floor(k / 9)]}`;
+  }
 
-  const KANJI_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
-  const HONOR = ['東', '南', '西', '北', '白', '發', '中'];
+  const KANJI_NUM = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  // 字牌（8つ目は月牌）
+  const HONOR = ['東', '南', '西', '北', '白', '發', '中', '月'];
   const FLOWER = ['春', '夏', '秋', '冬'];
   const LABEL = (name) => {
     if (name === 'mask') return '？';
@@ -45,7 +74,8 @@
     const red = name === 'jokerr' || (name.length === 3 && name[2] === 'r') ? '(赤)'
       : name === 'jokerb' || (name.length === 3 && name[2] === 'b') ? '(青)' : '';
     if (name.startsWith('joker')) return `オールマイティ${red}`;
-    const n = Number(name[0]), s = name[1];
+    const n = numChar(name[0]), s = name[1];
+    if (s === 'o') return `おっ${red}`;
     if (s === 'f') return FLOWER[n - 1] + red;
     if (s === 'z') return HONOR[n - 1] + red;
     return `${n}${{ m: '萬', p: '筒', s: '索' }[s]}${red}`;
@@ -61,9 +91,10 @@
     7: [[14, 12], [30, 21], [46, 30], [19, 50], [41, 50], [19, 68], [41, 68]],
     8: [[19, 12], [41, 12], [19, 31], [41, 31], [19, 49], [41, 49], [19, 68], [41, 68]],
     9: [[14, 16], [30, 16], [46, 16], [14, 40], [30, 40], [46, 40], [14, 64], [30, 64], [46, 64]],
+    10: [[14, 16], [30, 16], [46, 16], [9, 40], [23, 40], [37, 40], [51, 40], [14, 64], [30, 64], [46, 64]],
   };
   const COLOR = { R: RED, G: GREEN, B: BLUE };
-  const PIN_COL = { 1: 'R', 2: 'GG', 3: 'BRG', 4: 'BGGB', 5: 'BGRGB', 6: 'GGRRRR', 7: 'GGGRRRR', 8: 'BBBBBBBB', 9: 'BBBRRRGGG' };
+  const PIN_COL = { 1: 'R', 2: 'GG', 3: 'BRG', 4: 'BGGB', 5: 'BGRGB', 6: 'GGRRRR', 7: 'GGGRRRR', 8: 'BBBBBBBB', 9: 'BBBRRRGGG', 10: 'BBBRRRRGGG' };
   const SOU = {
     2: [[30, 21], [30, 59]], 3: [[30, 21], [17, 59], [43, 59]],
     4: [[18, 21], [42, 21], [18, 59], [42, 59]],
@@ -72,13 +103,14 @@
     7: [[30, 13], [14, 40], [30, 40], [46, 40], [14, 66], [30, 66], [46, 66]],
     8: [[12, 21], [24, 21], [36, 21], [48, 21], [12, 59], [24, 59], [36, 59], [48, 59]],
     9: [[14, 15], [30, 15], [46, 15], [14, 40], [30, 40], [46, 40], [14, 65], [30, 65], [46, 65]],
+    10: [[10, 21], [20, 21], [30, 21], [40, 21], [50, 21], [10, 59], [20, 59], [30, 59], [40, 59], [50, 59]],
   };
 
   // 青ドラの牌の色（画像が無い時のSVG）
   const BLUE_DORA = '#1565d8';
 
   function face(name) {
-    const n = Number(name[0]), s = name[1];
+    const n = numChar(name[0]), s = name[1];
     const red = name[2] === 'r';
     const blue = name[2] === 'b';
     // 赤ドラ・青ドラは牌の絵をその色で描く
@@ -88,14 +120,20 @@
     if (s === 'm') {
       g += `<text x="30" y="34" font-size="27" text-anchor="middle" fill="${tint || INK}" font-weight="700">${KANJI_NUM[num]}</text>`;
       g += `<text x="30" y="68" font-size="28" text-anchor="middle" fill="${blue ? BLUE_DORA : RED}" font-weight="700">萬</text>`;
+    } else if (s === 'p' && num === 0) {
+      // 0筒: 筒の無い、点線の丸
+      g += `<circle cx="30" cy="40" r="17" fill="none" stroke="${tint || BLUE}" stroke-width="2.6" stroke-dasharray="4 4"/>`;
     } else if (s === 'p') {
       const pts = PIN[num];
-      const r = num === 1 ? 17 : num >= 7 ? 7 : num >= 5 ? 8.5 : 9.5;
+      const r = num === 1 ? 17 : num === 10 ? 6 : num >= 7 ? 7 : num >= 5 ? 8.5 : 9.5;
       pts.forEach(([x, y], i) => {
         const col = tint || COLOR[PIN_COL[num][i]];
         g += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${col}" stroke-width="2.6"/>`;
         g += `<circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="${col}"/>`;
       });
+    } else if (s === 's' && num === 0) {
+      // 0索: 索の無い、点線の枠
+      g += `<rect x="22" y="14" width="16" height="52" rx="7" fill="none" stroke="${tint || GREEN}" stroke-width="2.6" stroke-dasharray="4 4"/>`;
     } else if (s === 's') {
       if (num === 1) {
         g += `<ellipse cx="30" cy="30" rx="12" ry="14" fill="${tint || GREEN}"/>`;
@@ -111,6 +149,11 @@
           g += `<line x1="${x - 3.2}" y1="${y}" x2="${x + 3.2}" y2="${y}" stroke="#fff" stroke-width="1.2"/>`;
         });
       }
+    } else if (s === 'o') {
+      // おっ牌（2o は「おっsp」の絵: 金色で星を付ける）
+      const col = tint || (n === 2 ? '#c9a227' : '#d1477a');
+      g += `<text x="30" y="50" font-size="22" text-anchor="middle" fill="${col}" font-weight="700">おっ</text>`;
+      if (n === 2) g += `<text x="30" y="24" font-size="14" text-anchor="middle" fill="${col}">★</text>`;
     } else if (s === 'f') {
       const col = tint || ['#d1477a', '#2a8c4a', '#c86b1e', '#3d6fb8'][n - 1];
       g += `<circle cx="30" cy="40" r="20" fill="none" stroke="${col}" stroke-width="3"/>`;
@@ -119,7 +162,7 @@
       if (n === 5) {
         g += `<rect x="12" y="14" width="36" height="52" rx="4" fill="none" stroke="${tint || BLUE}" stroke-width="2.4"/>`;
       } else {
-        const col = tint || (n === 7 ? RED : n === 6 ? GREEN : INK);
+        const col = tint || (n === 7 ? RED : n === 6 ? GREEN : n === 8 ? '#b8860b' : INK);
         g += `<text x="30" y="53" font-size="36" text-anchor="middle" fill="${col}" font-weight="700">${HONOR[n - 1]}</text>`;
       }
     }
@@ -155,8 +198,9 @@
 
   // 画像差し替え: 1m.png が読めたら画像で表示する。画像が無い牌（読めなかった牌）だけ自作SVGに戻す
   // ファイル名: 1m〜9s.png、字牌は 東南西北白發中.png、花牌は 春夏秋冬.png、オールマイティ牌は almighty.png、裏は 裏.png。
-  // 赤ドラは後ろに r（5mr.png・3pr.png・東r.png・春r.png・almightyr.png など）、青ドラは後ろに b（5mb.png・東b.png・almightyb.png など）
-  // （以前の名前 0m.png・1z.png・back.png でもよい）
+  // オリジナル牌は 0m〜0s.png・10m〜10s.png・月.png・おっ.png（「おっsp」の絵は おっsp.png。無ければ おっ.png）。
+  // 赤ドラは後ろに r（5mr.png・3pr.png・東r.png・春r.png・almightyr.png・0mr.png・おっspr.png など）、
+  // 青ドラは後ろに b（5mb.png・東b.png・almightyb.png など）（以前の名前 1z.png・back.png でもよい。0m.png は 0萬になったので赤5には使わない）
   let useImages = false;
   const IMG_DIR = 'data/tile_img/';
   const missing = new Set();
@@ -165,14 +209,12 @@
     if (name === 'joker') return ['almighty.png'];
     if (name === 'jokerr') return ['almightyr.png'];
     if (name === 'jokerb') return ['almightyb.png'];
-    const n = Number(name[0]), s = name[1];
-    const red = name[2] === 'r';
-    const blue = name[2] === 'b';
-    if (s === 'z') return red || blue ? [`${HONOR[n - 1]}${name[2]}.png`] : [`${HONOR[n - 1]}.png`, `${name}.png`];
-    if (s === 'f') return [`${FLOWER[n - 1]}${red || blue ? name[2] : ''}.png`];
-    if (blue) return [`${n}${s}b.png`];
-    if (red) return n === 5 ? [`5${s}r.png`, `0${s}.png`] : [`${n}${s}r.png`];
-    return [`${name}.png`];
+    const n = numChar(name[0]), s = name[1];
+    const m = name[2] === 'r' || name[2] === 'b' ? name[2] : '';
+    if (s === 'o') return n === 2 ? [`おっsp${m}.png`, `おっ${m}.png`] : [`おっ${m}.png`];
+    if (s === 'z') return m ? [`${HONOR[n - 1]}${m}.png`] : [`${HONOR[n - 1]}.png`, `${name}.png`];
+    if (s === 'f') return [`${FLOWER[n - 1]}${m}.png`];
+    return [`${n}${s}${m}.png`];
   }
   function probeImages(onDone) {
     const img = new Image();
@@ -215,7 +257,7 @@
     const red = r === 'r';
     const fixed = known && !o.plain && o.treat ? o.treat : null;
     const shown = fixed && typeof fixed.kind === 'number' ? fixed.kind : null;
-    const name = o.mask ? 'mask' : !known ? 'back' : (shown !== null ? kindNameOf(shown) : kindNameOf(kindOf(id))) + r;
+    const name = o.mask ? 'mask' : !known ? 'back' : baseName(id, shown !== null ? shown : kindOf(id)) + r;
     const as = known && !o.plain && !fixed ? asKinds[id] : undefined;
     const asName = as === undefined ? null : (as === 'J' ? 'joker' : kindNameOf(as)) + r;
     const d = build(name, { ...o, as: asName });
@@ -324,12 +366,23 @@
     highlight(id === null || id === undefined ? null : kindOf(id));
   }
 
-  function kindNameOf(k) { return k === JOKER ? 'joker' : k >= 34 ? `${k - 33}f` : kindName(k); }
+  function kindNameOf(k) { return k === JOKER ? 'joker' : k >= 34 && k < JOKER ? `${k - 33}f` : kindName(k); }
   SM.Tiles = {
-    el, kindEl, nameOf, kindName, kindOf, probeImages, HONOR, initHighlight, highlight, highlightSelected,
+    el, kindEl, nameOf, kindName, kindOf, probeImages, HONOR, initHighlight, highlight, highlightSelected, numOf, sortKey,
     label: (id, red) => LABEL(nameOf(id, red)),
     kindLabel: (k) => LABEL(kindNameOf(k)),
     setOverrides(map) { overrides = map || {}; },
+    /**
+     * 卓の情報 game で、牌 id を？で描くか（謎ジャムはすべて、《壊れた王冠》の持ち主は自分の手牌以外。
+     * 選択ウィンドウ・鳴きの選択で使う。卓の描画は sm_table.js が同じ決まりで描く）
+     */
+    maskedIn(game, id) {
+      if (!game || id === null || id === undefined) return false;
+      if (game.maskAll) return true;
+      if (!game.maskOutside) return false;
+      const me = game.players && game.players[game.you];
+      return !(me && ((me.hand || []).includes(id) || me.drawn === id));
+    },
     /** 卓の情報から、ドラの牌種・カードの効果でドラになっている牌・別の牌として扱っている牌・赤ドラの牌を受け取る */
     setView(game) {
       overrides = game.tiles || {};
@@ -339,22 +392,25 @@
       doraKinds = new Set(game.doraKinds || []);
       doraTiles = new Set(game.doraTiles || []);
       asKinds = game.asKinds || {};
+      sps = new Set(game.sps || []);
     },
     /**
      * 局の結果の画面を描く間だけ、結果に入っている牌の情報（変化した牌の牌種 tiles・赤ドラ reds）を足す
      * （他家の手牌は対局中は見えていないので、卓の情報だけでは正しく描けない）
      */
     withKnown(info, fn) {
-      const saved = { overrides, reds, blues };
+      const saved = { overrides, reds, blues, sps };
       overrides = { ...overrides, ...((info && info.tiles) || {}) };
       reds = new Set([...reds, ...((info && info.reds) || [])]);
       blues = new Set([...blues, ...((info && info.blues) || [])]);
+      sps = new Set([...sps, ...((info && info.sps) || [])]);
       try {
         return fn();
       } finally {
         overrides = saved.overrides;
         reds = saved.reds;
         blues = saved.blues;
+        sps = saved.sps;
       }
     },
   };

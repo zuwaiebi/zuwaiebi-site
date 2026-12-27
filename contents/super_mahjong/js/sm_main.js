@@ -13,7 +13,11 @@
     // 同じ画面のままの時（待機室・フルパワー選択に部屋情報が届くたび）は、見ている位置を動かさない
     if (!prev || prev.id !== id) window.scrollTo(0, 0);
     SM.Audio.onScreen(id);
+    // 《バイリンガル》で言語を入れ替えていたら、対局の画面を離れた時に戻す
+    if (!IN_GAME_SCREENS.includes(id)) SM.I18n.syncBilingual(false);
   }
+  // 対局の間の画面（局の結果は対局の画面の上に出す）
+  const IN_GAME_SCREENS = ['screen-game', 'screen-pregame', 'screen-intro', 'screen-cutin', 'screen-shop', 'screen-interlude'];
 
   let toastTimer = null;
   function toast(msg) {
@@ -140,6 +144,7 @@
       SM.Monty.update(null);
       SM.Result.showFinal(room, m.ranking || [], m.scores);
       show('screen-final');
+      SM.Missions.clearScene(room);
       return;
     }
     if (m.pregame) {
@@ -164,6 +169,9 @@
     show('screen-game');
     if (m.game) {
       state.game = m.game;
+      // 《夜雀「真夜中のコーラスマスター」》: この局の間だけ流す曲。《バイリンガル》: 別の言語の画面にする間（変わる時は開き直す）
+      SM.Audio.setSpecial(m.game.bgm || null);
+      SM.I18n.syncBilingual(Boolean(m.game.bilingual));
       SM.Input.update(m.game);
       SM.Table.render(m.game, room);
       SM.Table.showEvents(m.game, m.events);
@@ -221,6 +229,7 @@
     SM.Monty.update(null);
     SM.Result.hideRound();
     $('pile-box').hidden = true;
+    $('dora-box').hidden = true;
     $('card-play').hidden = true;
     // 条件を満たしたミッション: サーバーが対局を止めて成功にし、終局画面（終局した部屋の知らせ）を送ってくる
     if (achieved) {
@@ -284,6 +293,7 @@
     SM.Result.init();
     SM.Tutorial.init();
     $('pile-box').addEventListener('click', (e) => { if (e.target.id === 'pile-box' || e.target.id === 'pile-close') $('pile-box').hidden = true; });
+    $('dora-box').addEventListener('click', (e) => { if (e.target.id === 'dora-box' || e.target.id === 'dora-close') $('dora-box').hidden = true; });
     document.querySelectorAll('[data-exit]').forEach((b) => b.addEventListener('click', askExit));
     $('exit-ok').addEventListener('click', doExit);
     $('exit-cancel').addEventListener('click', () => { $('exit-box').hidden = true; });

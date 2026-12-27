@@ -9,7 +9,7 @@
   const LIST = window.SM_ACHIEVEMENTS || [];
   const BY_ID = new Map(LIST.map((a) => [a.id, a]));
   // 累計で達成する実績（実績.txt の条件の回数）: 実績のID（実績.txt の番号） -> [記録の種類, 回数, 単位]
-  const GOALS = { 1: ['games', 100, '回'], 12: ['present', 10, '回'], 14: ['beam', 20, '枚'], 33: ['yoji', 50, '枚'] };
+  const GOALS = { 1: ['games', 100, '回'], 12: ['present', 10, '回'], 14: ['beam', 20, '枚'], 33: ['yoji', 50, '枚'], 60: ['plunder', 1000000, '点'] };
   // 実績の種類（実績.txt の見出し。画面のタブ）
   const CATEGORIES = [['game', '対局'], ['card', 'カード'], ['mission', 'ミッション']];
   const CAT_KEY = 'super_mahjong_ach_tab';
@@ -80,13 +80,19 @@
   // 達成の知らせ: 上から下りてきて、少しして上がって消える（続けて達成したら順に出す）
   const queue = [];
   let showing = false;
+  let held = false;
+  /** 知らせを待たせる（終局画面の前の絵を見せている間）。やめたら溜まっていたものから出す */
+  function hold(on) {
+    held = on;
+    if (!held && !showing) next();
+  }
   function popup(a) {
     queue.push(a);
     if (!showing) next();
   }
   function next() {
     const box = $('ach-popup');
-    const a = queue.shift();
+    const a = held ? null : queue.shift();
     if (!a) { showing = false; return; }
     showing = true;
     box.innerHTML = '';
@@ -193,7 +199,7 @@
         const fill = document.createElement('span');
         fill.style.width = `${(n / need) * 100}%`;
         bar.appendChild(fill);
-        prog.append(bar, `${n} / ${need}${unit}`);
+        prog.append(bar, `${n.toLocaleString('ja-JP')} / ${need.toLocaleString('ja-JP')}${unit}`);
         li.appendChild(prog);
       }
       const rw = document.createElement('div');
@@ -233,7 +239,7 @@
   load();
 
   SM.Achievements = {
-    init, apply, has, isVisible, render, rewardIcons, bgmLock, rewardText, unlockAll,
+    init, apply, hold, has, isVisible, render, rewardIcons, bgmLock, rewardText, unlockAll,
     /** 累計の記録（統計で使う） */
     stats: () => ({ ...data.stats }),
     /** 達成した実績を達成した順に [{a: 実績, at: 時刻}] */

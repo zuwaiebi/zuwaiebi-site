@@ -135,7 +135,7 @@
       const b = document.createElement('button');
       b.className = 'chooser__item';
       if (row.label) b.append(row.label);
-      (row.tiles || []).forEach((t) => b.appendChild(SM.Tiles.el(t, { red: game.red, size: 'sm', mask: Boolean(game.maskAll) })));
+      (row.tiles || []).forEach((t) => b.appendChild(SM.Tiles.el(t, { red: game.red, size: 'sm', mask: SM.Tiles.maskedIn(game, t) })));
       b.addEventListener('click', () => onPick(i));
       box.appendChild(b);
     });
@@ -210,6 +210,8 @@
     if (has('endTurn').length) box.appendChild(button('手番を終える', 'is-sub', () => sendAction({ type: 'endTurn' })));
     // 《アヌビス神》: カードを使わなければ、打牌などの麻雀の行動はCPU（アヌビス神）に任せる
     if (has('anubis').length) box.appendChild(button('アヌビス神に任せる', 'is-sub', () => sendAction({ type: 'anubis' })));
+    // 《TACO雀士》: 同じく、カードを使わなければタコに任せる
+    if (has('taco').length) box.appendChild(button('タコに任せる', 'is-sub', () => sendAction({ type: 'taco' })));
     const d = has('discard')[0];
     if (d && d.faceDown) {
       box.appendChild(button(faceDown ? '裏向き: ON' : '裏向き: OFF', 'is-sub', () => { faceDown = !faceDown; renderButtons(); }));
@@ -218,6 +220,7 @@
 
     if (riichiMode) hint.textContent = 'リーチ宣言牌を選んでください';
     else if (has('anubis').length) hint.textContent = 'カードを使うか、アヌビス神に任せてください';
+    else if (has('taco').length) hint.textContent = 'カードを使うか、タコに任せてください';
     else if (prompt.kind === 'call') hint.textContent = `${SM.Tiles.label(tile, game.red)} に対して`;
     else if (discardSet.size && !actions.some((a) => a.type === 'tsumo')) hint.textContent = oneClick() ? '切る牌をクリック' : '切る牌を選んでもう一度タップ';
   }
@@ -253,6 +256,7 @@
         size: 'mini',
         count: c.n,
         unit: c.unit,
+        fmt: c.fmt,
         cls: can ? 'is-playable' : '',
         onClick: () => SM.Cards.showDetail(c.cid, {
           count: c.n, ...(can ? { actions: [{ label: 'このカードをプレイする', onClick: () => sendAction({ type: 'card', iid: c.iid }) }] } : {}),
@@ -275,10 +279,16 @@
       wrap.appendChild(cap);
       fps.forEach((fp, i) => {
         const canFp = canFps[i];
+        // fp.n: フルパワーに出す数（《D4C》の聖人の遺体の数「1/9」）
         const e = SM.Cards.el(fp.cid, {
           size: 'mini',
+          count: fp.n,
+          unit: fp.unit,
+          fmt: fp.fmt,
           cls: canFp ? 'is-playable' : fp.playable ? '' : 'is-dim',
-          onClick: () => SM.Cards.showDetail(fp.cid, canFp ? { actions: [{ label: 'このフルパワーをプレイする', onClick: () => sendAction({ type: 'fullPower', idx: fp.idx }) }] } : {}),
+          onClick: () => SM.Cards.showDetail(fp.cid, {
+            count: fp.n, ...(canFp ? { actions: [{ label: 'このフルパワーをプレイする', onClick: () => sendAction({ type: 'fullPower', idx: fp.idx }) }] } : {}),
+          }),
         });
         // 2つ以上ある時は、クールタイムをカードの下に出す
         if (fps.length > 1 && fp.cooldown) {

@@ -20,6 +20,10 @@
   const norm = (s) => String(s).normalize('NFKC').replace(/[\s･・·]/g, '');
   const BY_NAME = new Map();
   for (const c of window.SM_CARDS || []) if (!BY_NAME.has(norm(c.name))) BY_NAME.set(norm(c.name), c.id);
+  // 名前を変えたカードは前の名前（key。《世界》の key「ザ・ワールド」など）とルビでも探す（《星の白金》のテキストの《ザ・ワールド》）
+  for (const c of window.SM_CARDS || []) {
+    for (const alt of [c.key, c.ruby]) if (alt && !alt.includes('#') && !BY_NAME.has(norm(alt))) BY_NAME.set(norm(alt), c.id);
+  }
   // 中国語の表示: 中国語のカード名でも探せるように（中国語のテキスト・ログの《》）
   for (const c of window.SM_CARDS || []) {
     const v = SM.I18n.card(c);
@@ -53,6 +57,9 @@
 
   // フルパワー共通のルールの注釈（テキストの最後に灰色の小さい文字で足す）
   const FULL_NOTE = '（フルパワーをプレイした手番の間は捨牌以外の一切の行動を行えない。）';
+  // 「超化」の説明（《オロバスの指先》。テキストに「超化」があるカードの最後に足す）。文はユーザーが書いたもの（2026-12-24。それまではカードの
+  // 備考の文）。注釈の文だけで、処理（《咲夜》は《過大強化咲夜》になる・場のフルパワーはプレイし直す）は変わらない
+  const SUPER_NOTE = '（超化：フルパワーを、フルパワーを超越したフルパワー『超・フルパワー』へ置き換える。Cフルパワーなど一部の特殊なフルパワーは超化できない。）';
 
   /**
    * テキストの {3} は、カードごとに変わる数（クエストの残り回数・《超神星アポロヌス・ドラゲリオン》の回数）。
@@ -66,12 +73,17 @@
       if (/^\*.*\*$/.test(t)) return `<p class="card__flavor">${esc(t.slice(1, -1))}</p>`;
       return `<p>${linkHtml(t, true)}</p>`;
     });
-    // フルパワー＋（《過大強化咲夜》）はプレイしない（変化して出てくる）ので注釈を付けない
+    // ＋のフルパワーはプレイしない（変化して出てくる）ので注釈を付けない（今は無い。《過大強化咲夜》は 2026-12-24 から C超・フルパワー）。
+    // 超・フルパワー（sup）はフルパワーと同じ（2026-12-23）なので付ける
     if (def.typeKey === 'full' && !def.plus) lines.push(`<p class="card__note">${esc(SM.I18n.t(FULL_NOTE))}</p>`);
+    if ((def.text || '').includes('超化')) lines.push(`<p class="card__note">${esc(SM.I18n.t(SUPER_NOTE))}</p>`);
     return lines.join('');
   }
 
-  /** カードタイプの色（＋カード（パワー＋・イベント＋・フルパワー＋）はどれも緑。ハプニングなパワーはパワーの色） */
+  /**
+   * カードタイプの色（＋カード（パワー＋・イベント＋・フルパワー＋）はどれも緑。ハプニングなパワーはパワーの色。
+   * 超・フルパワーはフルパワーと同じ赤）
+   */
   const colorOf = (def) => TYPE_COLOR[def.plus ? 'plus' : def.typeKey === 'happeningPower' ? 'power' : def.typeKey];
 
   function typeBadge(def) {
@@ -86,7 +98,8 @@
    * @param {string|null} cid カードID（null なら裏向き）
    * @param {object} o { size: 'full'|'mini'|'tiny', onClick, cls, locked: 解放していないCカードとして出す（イラストとテキストを伏せる。詳細も同じ）,
    *                    count: テキストの {3} の所に出す数（クエストの残り回数など。詳細も同じ）、
-   *                    unit: 小さい表示の「あと〇」の数に付ける単位（《光の護封剣》《はめつのねがい》の起きるまでの残りの巡は「巡」） }
+   *                    unit: 小さい表示の「あと〇」の数に付ける単位（《光の護封剣》《はめつのねがい》の起きるまでの残りの巡は「巡」）、
+   *                    fmt: 小さい表示を「あと〇」でない形で出す時の形（{0} に数が入る。《封印された剣》の閾値は「出目≤{0}」） }
    */
   function el(cid, o = {}) {
     const size = o.size || 'mini';
@@ -99,12 +112,21 @@
     } else {
       d.dataset.type = def.typeKey;
       d.dataset.cid = cid; // チュートリアルが光らせるカードを探す
+      // 超・フルパワーは枠の周りに赤いオーラ（2026-12-23 ユーザー指定。CSS の .card--sup）
+      if (def.sup) d.classList.add('card--sup');
+      // 全面イラスト（2026-12-24 ユーザー指定）: 縦長の絵を置いた超・フルパワー（build-cards の fullArt）は、絵をカード全体に広げて
+      // 名前・テキストを絵の上に乗せる（CSS の .card--fullart）。解放していないCカード（鍵の絵）は今までの形
+      if (def.fullArt && !o.locked) d.classList.add('card--fullart');
+      // フルパワーのカード（フルパワー・超・フルパワー・Cフルパワー・C超・フルパワー）はカード名を赤（2026-12-23 ユーザー指定。CSS の .card--redname）
+      if (def.typeKey === 'full') d.classList.add('card--redname');
       // 名前・テキストは表示する言語で（中国語の時は、名前の下に日本語の名前と、カードの効果が数える日本語の名前の文字数）
       const v = SM.I18n.card(def);
       const nameLen = [...v.name].length;
       const nameScale = nameLen <= 6 ? 1 : Math.max(0.38, 6 / nameLen);
       const img = o.locked ? LOCKED_IMG : def.img;
-      d.innerHTML = `<div class="card__name notranslate" style="--ns:${nameScale}">${esc(v.name)}</div>`
+      // ルビのあるカード（7777777{{セブンス・セブン}} など）は名前の上に読みを小さく出す
+      const nameHtml = v.ruby ? `<ruby>${esc(v.name)}<rt>${esc(v.ruby)}</rt></ruby>` : esc(v.name);
+      d.innerHTML = `<div class="card__name notranslate${v.ruby ? ' card__name--ruby' : ''}" style="--ns:${nameScale}">${nameHtml}</div>`
         // 長い名前は名前だけを「…」で切り、文字数はいつも見せる
         + (v.jname ? `<div class="card__jname notranslate" lang="ja"><span class="card__jname-name">${esc(v.jname)}</span><span class="card__jname-n">(${v.jlen}字)</span></div>` : '')
         // イラストがまだ無いカード（新カードなど）は仮の絵（NO IMAGE）。画像を data/card_img/ に置いて build-cards を実行すると差し替わる
@@ -115,7 +137,7 @@
       if (o.count !== undefined && o.count !== null && size !== 'full') {
         const badge = document.createElement('span');
         badge.className = 'card__count';
-        badge.textContent = `あと${o.count}${o.unit || ''}`;
+        badge.textContent = o.fmt ? o.fmt.replace('{0}', o.count) : `あと${o.count}${o.unit || ''}`;
         d.appendChild(badge);
       }
     }
@@ -139,7 +161,16 @@
     const box = $('card-detail');
     const body = $('card-detail-body');
     body.innerHTML = '';
-    body.appendChild(el(cid, { size: 'full', detail: false, locked: o.locked, count: o.count }));
+    const big = el(cid, { size: 'full', detail: false, locked: o.locked, count: o.count });
+    // 《D4C》で聖人の遺体を1つ以上獲得していたら、カードの横に人体図（獲得した部位を赤）
+    const d4c = DEFS.get(cid);
+    if (d4c && d4c.key === 'D4C' && !o.locked && o.count >= 1) {
+      const row = document.createElement('div');
+      row.className = 'card-detail__row';
+      row.appendChild(big);
+      row.appendChild(corpseFigure(o.count));
+      body.appendChild(row);
+    } else body.appendChild(big);
     // 場のパワーのメモ（唯我独尊で宣言した種類・タイルフォースで選んだ牌など）
     if (o.note) {
       const note = document.createElement('p');
@@ -157,9 +188,9 @@
       b.addEventListener('click', () => { hideDetail(); a.onClick(); });
       acts.appendChild(b);
     }
-    // スーパー麻雀wiki のそのカードの記事（新しいタブ）。解放していない C カード・カードでないもの（デッキの「ランダム」など）には出さない
+    // スーパー麻雀wiki のそのカードの記事（新しいタブ）。解放していない C カード・カードでないもの（デッキの「ランダム」など）・ゲーム中には出さない
     const def = DEFS.get(cid);
-    if (def && !o.locked && WIKI_TYPES.has(def.typeKey) && def.key) {
+    if (def && !o.locked && WIKI_TYPES.has(def.typeKey) && def.key && !inGame()) {
       const wiki = document.createElement('a');
       wiki.className = 'sub-button card-detail__wiki';
       wiki.href = `super_mahjong_wiki.html?card=${encodeURIComponent(def.name)}`;
@@ -178,6 +209,44 @@
   }
 
   function hideDetail() { $('card-detail').hidden = true; }
+
+  // 《D4C》の聖人の遺体の人体図。部位は獲得する順（サーバーの impl_1226b.js の CORPSE_PARTS と同じ）。
+  // 獲得した部位を赤、まだの部位を灰色で描く（向かって左が右腕・右耳）
+  const CORPSE_PARTS = ['心臓', '左腕', '両眼', '脊椎', '両耳', '右腕', '両脚', '胴体', '頭部'];
+  const CORPSE_SHAPES = {
+    右腕: ['<rect x="18" y="56" width="16" height="70" rx="8"/>'],
+    左腕: ['<rect x="86" y="56" width="16" height="70" rx="8"/>'],
+    両脚: ['<rect x="40" y="130" width="17" height="80" rx="8"/>', '<rect x="63" y="130" width="17" height="80" rx="8"/>'],
+    胴体: ['<rect x="38" y="54" width="44" height="72" rx="10"/>'],
+    脊椎: ['<rect x="57" y="58" width="6" height="64" rx="3"/>'],
+    心臓: ['<path d="M70,72 c-3,-5 -10,-3 -9,2 c1,4 6,7 9,10 c3,-3 8,-6 9,-10 c1,-5 -6,-7 -9,-2 z"/>'],
+    両耳: ['<ellipse cx="38" cy="31" rx="5" ry="8"/>', '<ellipse cx="82" cy="31" rx="5" ry="8"/>'],
+    頭部: ['<circle cx="60" cy="30" r="20"/>'],
+    両眼: ['<circle cx="52" cy="28" r="3.5"/>', '<circle cx="68" cy="28" r="3.5"/>'],
+  };
+  // 重ねる順（下から）。耳は頭の後ろ、脊椎・心臓は胴体の上、眼は頭の上
+  const CORPSE_ORDER = ['右腕', '左腕', '両脚', '胴体', '脊椎', '心臓', '両耳', '頭部', '両眼'];
+  function corpseFigure(count) {
+    const n = Math.min(CORPSE_PARTS.length, Math.max(0, count | 0));
+    const got = new Set(CORPSE_PARTS.slice(0, n));
+    const wrap = document.createElement('figure');
+    wrap.className = 'corpse-fig';
+    // SVG の title（部位の名前）は画面の訳の対象にならないので、ここで表示の言語にする
+    const tr = (s) => (SM.I18n && SM.I18n.t ? SM.I18n.t(s) : s);
+    const parts = CORPSE_ORDER.map((p) => `<g class="corpse-fig__part${got.has(p) ? ' is-got' : ''}"><title>${tr(p)}</title>${CORPSE_SHAPES[p].join('')}</g>`);
+    wrap.innerHTML = `<svg viewBox="0 0 120 220" role="img" aria-label="${tr('聖人の遺体')}">${parts.join('')}</svg>`;
+    const cap = document.createElement('figcaption');
+    cap.textContent = `聖人の遺体 ${n}/${CORPSE_PARTS.length}`;
+    wrap.appendChild(cap);
+    return wrap;
+  }
+
+  // ゲーム中（フルパワー選択から局の間の画面まで。チュートリアルも卓の画面）か。ロビー・待機室・終局画面はゲーム中でない
+  const GAME_SCREENS = new Set(['screen-pregame', 'screen-intro', 'screen-cutin', 'screen-game', 'screen-shop', 'screen-interlude']);
+  function inGame() {
+    const s = document.querySelector('.screen.active');
+    return !!s && GAME_SCREENS.has(s.id);
+  }
 
   // カードをプレイした時の大きな表示。targetLine: 「使用者 >>> 選んだもの」の行（無ければ null）
   let overlayTimer = null;

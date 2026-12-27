@@ -53,8 +53,9 @@
   function handText(r) {
     const asKinds = r.asKinds || {};
     const kindOf = (t) => (asKinds[t] !== undefined ? asKinds[t] : SM.Tiles.kindOf(t));
-    const ch = (t) => TILE_CHARS[kindOf(t)] || '';
-    const hand = r.hand.slice().sort((a, b) => kindOf(a) - kindOf(b)).map(ch).join('');
+    // 牌の文字が無い牌（オリジナル牌の 0萬・10萬・おっ牌・月牌）は名前を括弧で
+    const ch = (t) => TILE_CHARS[kindOf(t)] || `(${SM.Tiles.kindLabel(kindOf(t))})`;
+    const hand = r.hand.slice().sort((a, b) => SM.Tiles.sortKey(kindOf(a)) - SM.Tiles.sortKey(kindOf(b))).map(ch).join('');
     const melds = r.melds.map((m) => m.tiles.map(ch).join(''));
     return [hand, ch(r.winTile), ...melds].join(' ');
   }
