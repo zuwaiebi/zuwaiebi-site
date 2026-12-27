@@ -8,8 +8,12 @@ contents/cube/data/*
 contents/dosukoi2/data/images/wip/
 # スーパー麻雀のBGMはGitHubに置かず、本番(スマホの~/site)へ直接コピーする。
 contents/super_mahjong/data/bgm/
+# 《夜雀「真夜中のコーラスマスター」》の局だけ流す曲（2026-12-20）も同じく本番へ直接コピーする。
+contents/super_mahjong/data/sp_bgm/
 # スーパー麻雀のメモ（長い指示や仕様の下書きをtxtで渡すための場所）は、gitでは追跡しない。
 contents/super_mahjong/memo/
 # フレーバークイズの材料（公式カード検索から取ったページと原寸の画像。約2GB）は、取り直せるので git では追跡しない。
 contents/dmflavor_quiz/tools/cache/
 __pycache__/
+# CLAUDE.md（どのフォルダのものも）は Claude Code を動かすための手元のメモで、公開しないので git では追跡しない（2026-12-25）。
+CLAUDE.md
