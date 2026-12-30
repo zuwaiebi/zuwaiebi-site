@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yusei+Magic&family=Yuji+Syuku&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="super_mahjong.css?v=2.04">
-<link rel="stylesheet" href="super_mahjong_fx.css?v=2.04">
+<link rel="stylesheet" href="super_mahjong.css?v=2.05">
+<link rel="stylesheet" href="super_mahjong_fx.css?v=2.05">
 <!-- 表示の言語（日本語・繁體中文）。中国語の時は辞書・フォントもここで読み込む -->
-<script src="js/sm_i18n.js?v=2.04"></script>
+<script src="js/sm_i18n.js?v=2.05"></script>
 <link rel="icon" type="image/png" href="data/favicon.png">
 <link rel="apple-touch-icon" href="data/favicon.png">
 </head>
@@ -27,7 +27,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 2.04</p>
+      <p class="version-label">ver 2.05</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -180,6 +180,15 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 2.05</h3>
+          <ul>
+            <li>《森ガール》で切る牌が、副露・ロンされないようになりました。手牌に加えた後の多い分は、1枚ずつでなく一度に選んで切ります。</li>
+            <li>《7777777》の能力に「この手番の間、自分は和了れない。」を足しました。</li>
+            <li>《黄色いバンダナ》の能力から「自分の翻数を+2翻する。」を無くしました。</li>
+            <li>データタブで、保存データ（デッキ・実績・統計など）のバックアップをサーバーに保存できるようにしました。出てきた8文字のコードを入れると、別の端末やブラウザでも復元できます。</li>
+            <li>カードの文の書き方をそろえ、誤字を直しました（188枚。効果は変わりません）。</li>
+            <li>《ALL or NOTIHNG》の名前の綴りを《ALL or NOTHING》に直しました。保存したデッキなどはそのまま使えます。</li>
+          </ul>
           <h3>ver 2.04</h3>
           <ul>
             <li>《月「ルナティックインパクト」》の能力を「これをプレイした時、立直していない他家全員のランダムな手牌3枚を月牌に変化させる。」に変えました（今までは立直している他家の手牌も変化していました）。</li>
@@ -385,6 +394,24 @@
             <li>ここまでの版をバージョン0.90とします。</li>
           </ul>
         </details>
+        <!-- 保存データのバックアップ（サーバーに預ける。js/sm_backup.js） -->
+        <section class="lobby-box">
+          <h2>保存データのバックアップ</h2>
+          <p class="note">このブラウザに保存しているデータ（名前・アイコン・デッキ・実績と統計・解放したカード・各種設定など）をサーバーに保存します。保存するとコードが出るので、控えておいてください。別の端末やブラウザでも、コードを入れると復元できます。同じコードのまま、保存するたびに新しいデータに置き換わります。</p>
+          <p class="note">コードを知っている人は、誰でもこのデータを復元できます。人に見せないようにしてください。</p>
+          <button id="btn-backup" class="main-button" type="button">バックアップを保存</button>
+          <div id="backup-code" class="backup-code" hidden>
+            <span>コード</span>
+            <b id="backup-code-text" class="room-code notranslate"></b>
+            <button id="btn-backup-copy" class="sub-button" type="button">コピー</button>
+            <span id="backup-date" class="backup-date"></span>
+          </div>
+          <h3 class="backup-h">バックアップから復元</h3>
+          <div class="join-row">
+            <input id="backup-input" type="text" maxlength="12" placeholder="コード" autocomplete="off" spellcheck="false">
+            <button id="btn-restore" class="sub-button" type="button">復元</button>
+          </div>
+        </section>
         <section class="lobby-box">
           <h2>保存データの削除</h2>
           <p class="note">このブラウザに保存しているデータ（名前・アイコン・デッキ・カード枚数設定・実績と統計・BGMや音量・操作設定など）をすべて削除して、最初の状態に戻します。元には戻せません。</p>
@@ -1063,39 +1090,40 @@
     </div>
   </div>
 
-  <script src="js/sm_cards_data.js?v=2.04"></script>
-  <script src="js/sm_bgm_data.js?v=2.04"></script>
-  <script src="js/sm_achievements_data.js?v=2.04"></script>
-  <script src="js/sm_missions_data.js?v=2.04"></script>
-  <script src="js/sm_sample_decks_data.js?v=2.04"></script>
+  <script src="js/sm_cards_data.js?v=2.05"></script>
+  <script src="js/sm_bgm_data.js?v=2.05"></script>
+  <script src="js/sm_achievements_data.js?v=2.05"></script>
+  <script src="js/sm_missions_data.js?v=2.05"></script>
+  <script src="js/sm_sample_decks_data.js?v=2.05"></script>
   <!-- 中国語の表示: ここまでの静的な HTML を置き換える（ほかのスクリプトが要素を掴む前に） -->
-  <script src="js/sm_i18n_apply.js?v=2.04"></script>
-  <script src="js/sm_tiles.js?v=2.04"></script>
-  <script src="js/sm_cards.js?v=2.04"></script>
-  <script src="js/sm_icons.js?v=2.04"></script>
-  <script src="js/sm_fx.js?v=2.04"></script>
-  <script src="js/sm_fx_core.js?v=2.04"></script>
-  <script src="js/sm_fx_act.js?v=2.04"></script>
-  <script src="js/sm_fx_win.js?v=2.04"></script>
-  <script src="js/sm_net.js?v=2.04"></script>
-  <script src="js/sm_achievements.js?v=2.04"></script>
-  <script src="js/sm_audio.js?v=2.04"></script>
-  <script src="js/sm_deck.js?v=2.04"></script>
-  <script src="js/sm_decks.js?v=2.04"></script>
-  <script src="js/sm_missions.js?v=2.04"></script>
-  <script src="js/sm_cardlist.js?v=2.04"></script>
-  <script src="js/sm_stats.js?v=2.04"></script>
-  <script src="js/sm_ranking.js?v=2.04"></script>
-  <script src="js/sm_lobby.js?v=2.04"></script>
-  <script src="js/sm_table.js?v=2.04"></script>
-  <script src="js/sm_input.js?v=2.04"></script>
-  <script src="js/sm_prompt.js?v=2.04"></script>
-  <script src="js/sm_log.js?v=2.04"></script>
-  <script src="js/sm_result.js?v=2.04"></script>
-  <script src="js/sm_monty.js?v=2.04"></script>
-  <script src="js/sm_tutorial.js?v=2.04"></script>
-  <script src="js/sm_endless.js?v=2.04"></script>
-  <script src="js/sm_intro.js?v=2.04"></script>
-  <script src="js/sm_main.js?v=2.04"></script>
+  <script src="js/sm_i18n_apply.js?v=2.05"></script>
+  <script src="js/sm_tiles.js?v=2.05"></script>
+  <script src="js/sm_cards.js?v=2.05"></script>
+  <script src="js/sm_icons.js?v=2.05"></script>
+  <script src="js/sm_fx.js?v=2.05"></script>
+  <script src="js/sm_fx_core.js?v=2.05"></script>
+  <script src="js/sm_fx_act.js?v=2.05"></script>
+  <script src="js/sm_fx_win.js?v=2.05"></script>
+  <script src="js/sm_net.js?v=2.05"></script>
+  <script src="js/sm_achievements.js?v=2.05"></script>
+  <script src="js/sm_audio.js?v=2.05"></script>
+  <script src="js/sm_deck.js?v=2.05"></script>
+  <script src="js/sm_decks.js?v=2.05"></script>
+  <script src="js/sm_missions.js?v=2.05"></script>
+  <script src="js/sm_cardlist.js?v=2.05"></script>
+  <script src="js/sm_stats.js?v=2.05"></script>
+  <script src="js/sm_ranking.js?v=2.05"></script>
+  <script src="js/sm_lobby.js?v=2.05"></script>
+  <script src="js/sm_backup.js?v=2.05"></script>
+  <script src="js/sm_table.js?v=2.05"></script>
+  <script src="js/sm_input.js?v=2.05"></script>
+  <script src="js/sm_prompt.js?v=2.05"></script>
+  <script src="js/sm_log.js?v=2.05"></script>
+  <script src="js/sm_result.js?v=2.05"></script>
+  <script src="js/sm_monty.js?v=2.05"></script>
+  <script src="js/sm_tutorial.js?v=2.05"></script>
+  <script src="js/sm_endless.js?v=2.05"></script>
+  <script src="js/sm_intro.js?v=2.05"></script>
+  <script src="js/sm_main.js?v=2.05"></script>
 </body>
 </html>

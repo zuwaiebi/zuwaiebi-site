@@ -291,6 +291,7 @@
     SM.Ranking.init();
     SM.CardList.init();
     SM.Lobby.init();
+    SM.Backup.init();
     SM.Input.init();
     SM.FxCore.init();
     SM.FxWin.init();

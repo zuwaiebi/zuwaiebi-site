@@ -93,8 +93,11 @@
     yaku.className = 'yaku-list';
     r.yaku.forEach((y) => {
       const li = document.createElement('li');
-      li.innerHTML = `<span></span><span>${y.han}翻</span>`;
-      li.firstChild.textContent = y.name;
+      // 保存した和了（バックアップから復元したもの）も描くので、値を HTML に入れない
+      const [name, han] = [document.createElement('span'), document.createElement('span')];
+      name.textContent = y.name;
+      han.textContent = `${y.han}翻`;
+      li.append(name, han);
       yaku.appendChild(li);
     });
     box.appendChild(yaku);

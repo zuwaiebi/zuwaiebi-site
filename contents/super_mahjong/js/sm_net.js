@@ -18,6 +18,12 @@
     return `${proto}//${location.host}/super-mahjong/ws`;
   }
 
+  /** サーバーの HTTP の受け口（/super-mahjong/<name>。保存データのバックアップ） */
+  function httpUrl(name) {
+    const u = new URL(serverUrl());
+    return `${u.protocol === 'wss:' ? 'https:' : 'http:'}//${u.host}/super-mahjong/${name}`;
+  }
+
   const handlers = {};
   let ws = null;
   let queue = []; // 接続前に送ろうとしたメッセージ（接続後に送る）
@@ -75,7 +81,7 @@
   function setIcon(id) { send({ type: 'setProfile', icon: id }); }
 
   SM.Net = {
-    connect, send, deliver, getName, setName, setIcon, store,
+    connect, send, deliver, getName, setName, setIcon, store, httpUrl,
     setLocal(fn) { local = fn || null; },
     on(type, f) { (handlers[type] = handlers[type] || []).push(f); },
     onStatus(f) { statusCb = f; },
