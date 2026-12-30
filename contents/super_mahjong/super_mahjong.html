@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yusei+Magic&family=Yuji+Syuku&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="super_mahjong.css?v=2.03">
-<link rel="stylesheet" href="super_mahjong_fx.css?v=2.03">
+<link rel="stylesheet" href="super_mahjong.css?v=2.04">
+<link rel="stylesheet" href="super_mahjong_fx.css?v=2.04">
 <!-- 表示の言語（日本語・繁體中文）。中国語の時は辞書・フォントもここで読み込む -->
-<script src="js/sm_i18n.js?v=2.03"></script>
+<script src="js/sm_i18n.js?v=2.04"></script>
 <link rel="icon" type="image/png" href="data/favicon.png">
 <link rel="apple-touch-icon" href="data/favicon.png">
 </head>
@@ -27,7 +27,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 2.03</p>
+      <p class="version-label">ver 2.04</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -180,6 +180,12 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 2.04</h3>
+          <ul>
+            <li>《月「ルナティックインパクト」》の能力を「これをプレイした時、立直していない他家全員のランダムな手牌3枚を月牌に変化させる。」に変えました（今までは立直している他家の手牌も変化していました）。</li>
+            <li>《黄色いバンダナ》の能力を変えました。普通に2回捨牌するたびに魔力が1たまり、自分の手番中に《黄色いバンダナ》を破壊すると、魔力の数まで手牌を好きな牌に変えられます（+2翻と、親なら《魔法使い かのりん》へ変化することはそのままです。自分の他のパワーを守る能力は無くなりました）。</li>
+            <li>特別なおっ牌が、赤ドラ・青ドラでない時に普通のおっ牌と同じ絵で出ていたのを直しました。</li>
+          </ul>
           <h3>ver 2.03</h3>
           <ul>
             <li>役満を和了した時に、専用の演出を見せるようにしました。満貫以上の和了も、点数が高いほど派手になります（画面を押すと飛ばせます）。</li>
@@ -1057,39 +1063,39 @@
     </div>
   </div>
 
-  <script src="js/sm_cards_data.js?v=2.03"></script>
-  <script src="js/sm_bgm_data.js?v=2.03"></script>
-  <script src="js/sm_achievements_data.js?v=2.03"></script>
-  <script src="js/sm_missions_data.js?v=2.03"></script>
-  <script src="js/sm_sample_decks_data.js?v=2.03"></script>
+  <script src="js/sm_cards_data.js?v=2.04"></script>
+  <script src="js/sm_bgm_data.js?v=2.04"></script>
+  <script src="js/sm_achievements_data.js?v=2.04"></script>
+  <script src="js/sm_missions_data.js?v=2.04"></script>
+  <script src="js/sm_sample_decks_data.js?v=2.04"></script>
   <!-- 中国語の表示: ここまでの静的な HTML を置き換える（ほかのスクリプトが要素を掴む前に） -->
-  <script src="js/sm_i18n_apply.js?v=2.03"></script>
-  <script src="js/sm_tiles.js?v=2.03"></script>
-  <script src="js/sm_cards.js?v=2.03"></script>
-  <script src="js/sm_icons.js?v=2.03"></script>
-  <script src="js/sm_fx.js?v=2.03"></script>
-  <script src="js/sm_fx_core.js?v=2.03"></script>
-  <script src="js/sm_fx_act.js?v=2.03"></script>
-  <script src="js/sm_fx_win.js?v=2.03"></script>
-  <script src="js/sm_net.js?v=2.03"></script>
-  <script src="js/sm_achievements.js?v=2.03"></script>
-  <script src="js/sm_audio.js?v=2.03"></script>
-  <script src="js/sm_deck.js?v=2.03"></script>
-  <script src="js/sm_decks.js?v=2.03"></script>
-  <script src="js/sm_missions.js?v=2.03"></script>
-  <script src="js/sm_cardlist.js?v=2.03"></script>
-  <script src="js/sm_stats.js?v=2.03"></script>
-  <script src="js/sm_ranking.js?v=2.03"></script>
-  <script src="js/sm_lobby.js?v=2.03"></script>
-  <script src="js/sm_table.js?v=2.03"></script>
-  <script src="js/sm_input.js?v=2.03"></script>
-  <script src="js/sm_prompt.js?v=2.03"></script>
-  <script src="js/sm_log.js?v=2.03"></script>
-  <script src="js/sm_result.js?v=2.03"></script>
-  <script src="js/sm_monty.js?v=2.03"></script>
-  <script src="js/sm_tutorial.js?v=2.03"></script>
-  <script src="js/sm_endless.js?v=2.03"></script>
-  <script src="js/sm_intro.js?v=2.03"></script>
-  <script src="js/sm_main.js?v=2.03"></script>
+  <script src="js/sm_i18n_apply.js?v=2.04"></script>
+  <script src="js/sm_tiles.js?v=2.04"></script>
+  <script src="js/sm_cards.js?v=2.04"></script>
+  <script src="js/sm_icons.js?v=2.04"></script>
+  <script src="js/sm_fx.js?v=2.04"></script>
+  <script src="js/sm_fx_core.js?v=2.04"></script>
+  <script src="js/sm_fx_act.js?v=2.04"></script>
+  <script src="js/sm_fx_win.js?v=2.04"></script>
+  <script src="js/sm_net.js?v=2.04"></script>
+  <script src="js/sm_achievements.js?v=2.04"></script>
+  <script src="js/sm_audio.js?v=2.04"></script>
+  <script src="js/sm_deck.js?v=2.04"></script>
+  <script src="js/sm_decks.js?v=2.04"></script>
+  <script src="js/sm_missions.js?v=2.04"></script>
+  <script src="js/sm_cardlist.js?v=2.04"></script>
+  <script src="js/sm_stats.js?v=2.04"></script>
+  <script src="js/sm_ranking.js?v=2.04"></script>
+  <script src="js/sm_lobby.js?v=2.04"></script>
+  <script src="js/sm_table.js?v=2.04"></script>
+  <script src="js/sm_input.js?v=2.04"></script>
+  <script src="js/sm_prompt.js?v=2.04"></script>
+  <script src="js/sm_log.js?v=2.04"></script>
+  <script src="js/sm_result.js?v=2.04"></script>
+  <script src="js/sm_monty.js?v=2.04"></script>
+  <script src="js/sm_tutorial.js?v=2.04"></script>
+  <script src="js/sm_endless.js?v=2.04"></script>
+  <script src="js/sm_intro.js?v=2.04"></script>
+  <script src="js/sm_main.js?v=2.04"></script>
 </body>
 </html>
