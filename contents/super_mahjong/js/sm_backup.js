@@ -35,11 +35,12 @@
     return m && typeof m.code === 'string' && Number.isInteger(m.at) ? m : null;
   }
 
-  async function request(query, body) {
+  /** サーバーに送って返事を待つ。復元も POST（本番の Cloudflare は GET の返事をためるので、古いバックアップが返ってしまう） */
+  async function request(body) {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(SM.Net.httpUrl('backup') + query, body ? { method: 'POST', body: JSON.stringify(body), signal: stop.signal } : { signal: stop.signal, cache: 'no-store' });
+      const res = await fetch(SM.Net.httpUrl('backup'), { method: 'POST', body: JSON.stringify(body), signal: stop.signal });
       const m = await res.json();
       return m && typeof m === 'object' ? m : { ok: false, message: 'サーバーにつながりませんでした' };
     } catch {
@@ -57,7 +58,7 @@
 
   async function save(force = false) {
     const m = mark();
-    const res = await request('', { data: collect(), base: m ? m.at : 0, force });
+    const res = await request({ data: collect(), base: m ? m.at : 0, force });
     if (res.ok) {
       SM.Net.store.set(MARK_KEY, JSON.stringify({ code: res.code, at: res.at }));
       SM.Main.toast('バックアップを保存しました');
@@ -98,7 +99,7 @@
   async function restore() {
     const code = $('backup-input').value.trim();
     if (!code) { SM.Main.toast('コードを入れてください'); return; }
-    const res = await request(`?code=${encodeURIComponent(code)}`);
+    const res = await request({ code });
     if (!res.ok || !res.data) { SM.Main.toast(res.message || 'サーバーにつながりませんでした'); return; }
     const d = res.data;
     const name = String(d.super_mahjong_name || '名無し');
