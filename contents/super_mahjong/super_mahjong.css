@@ -88,7 +88,7 @@ input[type=text], input[type=number], select {
 .button-row--center { justify-content: center; }
 .room-code { font-family: monospace; font-size: 28px; letter-spacing: 0.2em; color: #b5651d; margin-left: 8px; }
 .seat-list { list-style: none; padding: 0; margin: 12px 0; }
-.seat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px; border-bottom: 1px solid #0001; }
+.seat-row { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; padding: 8px 4px; border-bottom: 1px solid #0001; }
 .rules-text { font-size: 13px; color: #555; }
 .back-link { text-align: center; margin-top: 24px; }
 .back-link a { color: var(--muted); }
@@ -971,6 +971,12 @@ input[type=text], input[type=number], select {
 .cpu-picker__item.sample-picker__item { flex-direction: column; align-items: flex-start; gap: 2px; }
 .sample-picker__name { font-weight: 700; }
 .sample-picker__sub { font-size: 11px; color: #777; }
+.sample-picker__ng { font-size: 11px; color: #c0392b; }
+.sample-picker__item:disabled { background: #f1efe9; cursor: default; }
+.sample-picker__item:disabled .sample-picker__name { color: #888; }
+/* 待機室: CPUのデッキを選ぶ */
+.cpu-deck__name { margin: 0; text-align: center; font-size: 13px; font-weight: 700; }
+#cpu-deck-list li:first-child { grid-column: 1 / -1; }
 .room-deck__row { display: flex; gap: 8px; align-items: center; }
 .room-deck__row select { flex: 1; min-width: 0; }
 .room-deck__row button { flex: none; white-space: nowrap; padding: 8px 12px; }
@@ -1243,6 +1249,12 @@ input[type=text], input[type=number], select {
 
 /* 待機室: CPUを変更 */
 .seat-row__acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
+/* 狭い画面: ボタンが3つ（デッキ構築戦のCPUの席）並ぶ時は、名前とデッキが狭くならないようにボタンを下の段へ */
+@media (max-width: 699px) {
+  .seat-row { flex-wrap: wrap; }
+  .seat-row__main { flex: 1 1 140px; }
+  .seat-row__acts { margin-left: auto; }
+}
 .cpu-picker { z-index: 58; }
 .cpu-picker__box { width: min(520px, 100%); max-height: min(640px, 100%); display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .cpu-picker__box .result-title { margin: 0; }

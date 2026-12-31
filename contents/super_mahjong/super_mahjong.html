@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yusei+Magic&family=Yuji+Syuku&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="super_mahjong.css?v=2.06">
-<link rel="stylesheet" href="super_mahjong_fx.css?v=2.06">
+<link rel="stylesheet" href="super_mahjong.css?v=2.07">
+<link rel="stylesheet" href="super_mahjong_fx.css?v=2.07">
 <!-- 表示の言語（日本語・繁體中文）。中国語の時は辞書・フォントもここで読み込む -->
-<script src="js/sm_i18n.js?v=2.06"></script>
+<script src="js/sm_i18n.js?v=2.07"></script>
 <link rel="icon" type="image/png" href="data/favicon.png">
 <link rel="apple-touch-icon" href="data/favicon.png">
 </head>
@@ -27,7 +27,7 @@
     <div class="panel lobby">
       <h1 class="logo">スーパー麻雀</h1>
       <!-- バージョン（データタブの「更新履歴」の一番上と合わせる） -->
-      <p class="version-label">ver 2.06</p>
+      <p class="version-label">ver 2.07</p>
       <!-- 表示の言語（選ぶと開き直す。sm_i18n.js） -->
       <div class="lang-row"><span class="lang-row__icon" aria-hidden="true">🌐</span><select id="lang-select" class="notranslate" translate="no" aria-label="Language"><option value="ja">日本語</option><option value="zh">繁體中文</option></select></div>
       <div class="field">
@@ -180,6 +180,11 @@
         <!-- 更新履歴: 新しい版を上に足す。ロビーの ver 表示も合わせて変える。既定は畳んでおき、見出しの▶を押すと開く -->
         <details class="lobby-box version-history">
           <summary><h2>更新履歴</h2></summary>
+          <h3>ver 2.07</h3>
+          <ul>
+            <li>《ふいご》の対象を自分の配牌だけにしました。</li>
+            <li>デッキ構築戦とデュエリストで、CPUのデッキを選べるようにしました。</li>
+          </ul>
           <h3>ver 2.06</h3>
           <ul>
             <li>《アサヒハルカの呪い》が《アサヒハルカ》と一緒に解放されるようにしました。</li>
@@ -961,6 +966,18 @@
     </div>
   </div>
 
+  <!-- 待機室（デッキ構築戦・カスタムのデュエリスト）: 普通のCPUが使うデッキを選ぶ（sm_decks.js の openCpuDeck） -->
+  <div id="cpu-deck" class="overlay cpu-picker" hidden>
+    <div class="overlay__box cpu-picker__box">
+      <h2 class="result-title">CPUのデッキを選ぶ</h2>
+      <p id="cpu-deck-name" class="cpu-deck__name"></p>
+      <div id="cpu-deck-src"></div>
+      <ul id="cpu-deck-list" class="cpu-picker__list"></ul>
+      <p id="cpu-deck-empty" class="card-counts__note">（デッキがありません）</p>
+      <div class="button-row button-row--center"><button id="cpu-deck-close" class="sub-button">閉じる</button></div>
+    </div>
+  </div>
+
   <!-- デッキ構築: サンプルデッキから作る（選んだサンプルデッキの写しを、自分のデッキとして編集する） -->
   <div id="sample-picker" class="overlay cpu-picker" hidden>
     <div class="overlay__box cpu-picker__box">
@@ -1095,40 +1112,40 @@
     </div>
   </div>
 
-  <script src="js/sm_cards_data.js?v=2.06"></script>
-  <script src="js/sm_bgm_data.js?v=2.06"></script>
-  <script src="js/sm_achievements_data.js?v=2.06"></script>
-  <script src="js/sm_missions_data.js?v=2.06"></script>
-  <script src="js/sm_sample_decks_data.js?v=2.06"></script>
+  <script src="js/sm_cards_data.js?v=2.07"></script>
+  <script src="js/sm_bgm_data.js?v=2.07"></script>
+  <script src="js/sm_achievements_data.js?v=2.07"></script>
+  <script src="js/sm_missions_data.js?v=2.07"></script>
+  <script src="js/sm_sample_decks_data.js?v=2.07"></script>
   <!-- 中国語の表示: ここまでの静的な HTML を置き換える（ほかのスクリプトが要素を掴む前に） -->
-  <script src="js/sm_i18n_apply.js?v=2.06"></script>
-  <script src="js/sm_tiles.js?v=2.06"></script>
-  <script src="js/sm_cards.js?v=2.06"></script>
-  <script src="js/sm_icons.js?v=2.06"></script>
-  <script src="js/sm_fx.js?v=2.06"></script>
-  <script src="js/sm_fx_core.js?v=2.06"></script>
-  <script src="js/sm_fx_act.js?v=2.06"></script>
-  <script src="js/sm_fx_win.js?v=2.06"></script>
-  <script src="js/sm_net.js?v=2.06"></script>
-  <script src="js/sm_achievements.js?v=2.06"></script>
-  <script src="js/sm_audio.js?v=2.06"></script>
-  <script src="js/sm_deck.js?v=2.06"></script>
-  <script src="js/sm_decks.js?v=2.06"></script>
-  <script src="js/sm_missions.js?v=2.06"></script>
-  <script src="js/sm_cardlist.js?v=2.06"></script>
-  <script src="js/sm_stats.js?v=2.06"></script>
-  <script src="js/sm_ranking.js?v=2.06"></script>
-  <script src="js/sm_lobby.js?v=2.06"></script>
-  <script src="js/sm_backup.js?v=2.06"></script>
-  <script src="js/sm_table.js?v=2.06"></script>
-  <script src="js/sm_input.js?v=2.06"></script>
-  <script src="js/sm_prompt.js?v=2.06"></script>
-  <script src="js/sm_log.js?v=2.06"></script>
-  <script src="js/sm_result.js?v=2.06"></script>
-  <script src="js/sm_monty.js?v=2.06"></script>
-  <script src="js/sm_tutorial.js?v=2.06"></script>
-  <script src="js/sm_endless.js?v=2.06"></script>
-  <script src="js/sm_intro.js?v=2.06"></script>
-  <script src="js/sm_main.js?v=2.06"></script>
+  <script src="js/sm_i18n_apply.js?v=2.07"></script>
+  <script src="js/sm_tiles.js?v=2.07"></script>
+  <script src="js/sm_cards.js?v=2.07"></script>
+  <script src="js/sm_icons.js?v=2.07"></script>
+  <script src="js/sm_fx.js?v=2.07"></script>
+  <script src="js/sm_fx_core.js?v=2.07"></script>
+  <script src="js/sm_fx_act.js?v=2.07"></script>
+  <script src="js/sm_fx_win.js?v=2.07"></script>
+  <script src="js/sm_net.js?v=2.07"></script>
+  <script src="js/sm_achievements.js?v=2.07"></script>
+  <script src="js/sm_audio.js?v=2.07"></script>
+  <script src="js/sm_deck.js?v=2.07"></script>
+  <script src="js/sm_decks.js?v=2.07"></script>
+  <script src="js/sm_missions.js?v=2.07"></script>
+  <script src="js/sm_cardlist.js?v=2.07"></script>
+  <script src="js/sm_stats.js?v=2.07"></script>
+  <script src="js/sm_ranking.js?v=2.07"></script>
+  <script src="js/sm_lobby.js?v=2.07"></script>
+  <script src="js/sm_backup.js?v=2.07"></script>
+  <script src="js/sm_table.js?v=2.07"></script>
+  <script src="js/sm_input.js?v=2.07"></script>
+  <script src="js/sm_prompt.js?v=2.07"></script>
+  <script src="js/sm_log.js?v=2.07"></script>
+  <script src="js/sm_result.js?v=2.07"></script>
+  <script src="js/sm_monty.js?v=2.07"></script>
+  <script src="js/sm_tutorial.js?v=2.07"></script>
+  <script src="js/sm_endless.js?v=2.07"></script>
+  <script src="js/sm_intro.js?v=2.07"></script>
+  <script src="js/sm_main.js?v=2.07"></script>
 </body>
 </html>

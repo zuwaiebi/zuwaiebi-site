@@ -315,6 +315,12 @@
       const room = SM.Main.state.room;
       if (!lastRoom || !room || room.state !== 'waiting' || !usesDeckSelect(room.rules)) return;
       sendDeck(SM.Decks.pickedIn(KEY));
+      // CPUに使わせている自分のデッキも（削除したら既定の山札に戻す）
+      if (room.youAreHost) {
+        room.seats.forEach((s, i) => {
+          if (s && s.kind === 'cpu' && s.deck && s.deck.ref) sendCpuDeck(i, SM.Decks.byId(s.deck.ref));
+        });
+      }
       renderRoom(room);
     });
     const leftRoom = () => { lastRoom = null; deckSentKey = null; };
@@ -380,6 +386,8 @@
   /** デッキの検査のルール（サーバーの decks.js の deckRuleOf と同じ。カスタムモードは殿堂ゼロなら 'zero'、それ以外は推奨ルール） */
   const deckRuleOf = (r) => { const c = customOf(r); if (c) return c.zero ? 'zero' : 'recommended'; return r.deckRule === 'free' ? 'free' : 'recommended'; };
   const sendDeck = (d) => SM.Net.send({ type: 'setDeck', deck: d ? SM.Decks.toServer(d) : null });
+  /** 普通のCPUの席のデッキ（null なら既定の山札）。ref は後でどのデッキかを見分けるための id（部屋情報の deck.ref で返る） */
+  const sendCpuDeck = (seat, d) => SM.Net.send({ type: 'setCpuDeck', seat, deck: d ? SM.Decks.toServer(d) : null, ref: d ? d.id : null });
 
   /** 席ごとのデッキの準備（デッキ構築戦。他の人のデッキは名前・枚数・使えるかだけ） */
   function deckLine(s) {
@@ -387,7 +395,8 @@
     el.className = 'seat-row__deck';
     const d = s.deck;
     // 中国語の表示では「デッキ: {0}（{1}枚）{2}」の型で訳す。人が付けたデッキの名前（{0}）は訳さない（sm_main.js の protectNames）
-    if (s.kind === 'cpu') el.textContent = `デッキ: ${d ? `${d.name}（${d.total}枚）` : '既定の山札'}`;
+    // CPUのデッキは、ホストが選んだものが部屋のルールに合わなくなった時だけ印を付ける
+    if (s.kind === 'cpu' && (!d || d.ok)) el.textContent = `デッキ: ${d ? `${d.name}（${d.total}枚）` : '既定の山札'}`;
     else if (!d) {
       el.textContent = 'デッキ未選択';
       el.classList.add('is-ng');
@@ -467,12 +476,12 @@
     if (host) showCountsText('room');
     else SM.Deck.refresh(counts.room, room.rules);
     renderMyDeck(room);
-    // デッキ構築戦は、人全員のデッキが部屋のルールで使えるまで始められない
-    const notReady = deckMode ? room.seats.filter((s) => s && s.kind === 'human' && !(s.deck && s.deck.ok)) : [];
+    // デッキ構築戦は、全員のデッキ（ホストが選んだCPUのデッキも）が部屋のルールで使えるまで始められない
+    const notReady = deckMode ? room.seats.filter((s) => s && !(s.deck && s.deck.ok)) : [];
     $('btn-start').hidden = !host;
     $('btn-start').disabled = room.seats.some((s) => !s) || notReady.length > 0;
     $('room-start-note').hidden = !host || !notReady.length;
-    $('room-start-note').textContent = notReady.length ? `デッキの準備ができていない人がいます: ${notReady.map((s) => s.name).join('、')}` : '';
+    $('room-start-note').textContent = notReady.length ? `デッキの準備ができていません: ${notReady.map((s) => s.name).join('、')}` : '';
     $('room-wait-msg').hidden = host;
 
     const list = $('room-seats');
@@ -513,6 +522,14 @@
             c.textContent = 'CPUを変更';
             c.onclick = () => SM.Missions.openCpuPicker(i, s.cpu);
             acts.appendChild(c);
+            // 普通のCPUが使うデッキを選ぶ（ミッションのCPUは自分のデッキ）
+            if (deckMode && !s.cpu) {
+              const k = document.createElement('button');
+              k.className = 'small-button';
+              k.textContent = 'デッキを選ぶ';
+              k.onclick = () => SM.Decks.openCpuDeck({ name: s.name, ref: s.deck && s.deck.ref, rule: deckRuleOf(room.rules), onPick: (d) => sendCpuDeck(i, d) });
+              acts.appendChild(k);
+            }
           }
           const b = document.createElement('button');
           b.className = 'small-button';

@@ -81,8 +81,9 @@
     const samples = new Set(SM.Decks.samples().map((d) => d.name));
     const list = [];
     for (const s of room.seats || []) {
-      if (!s || s.kind === 'cpu') continue;
-      list.push(s.name);
+      if (!s) continue;
+      if (s.kind !== 'cpu') list.push(s.name);
+      // CPUの席でも、ホストが選んだデッキの名前は人が付けたもの（既定の山札とミッションのCPUのデッキには deck.cpu が付く）
       if (s.deck && !s.deck.cpu && !samples.has(s.deck.name)) list.push(s.deck.name);
     }
     SM.I18n.setNames('room', list);

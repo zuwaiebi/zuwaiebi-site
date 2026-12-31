@@ -224,6 +224,51 @@
     $('sample-picker').hidden = false;
   }
 
+  // ---- 待機室で、普通のCPUが使うデッキを選ぶ（「既定の山札」か、自分のデッキ・サンプルデッキ） ----
+  const CPU_PICK_KEY = 'super_mahjong_cpu_deck';   // 出どころ（自分のデッキ / サンプルデッキ）の覚え
+  let cpuPick = null;   // { name: CPUの名前, ref: 今のデッキのid（既定の山札なら null）, rule: 部屋のデッキの検査のルール, onPick(デッキ | null) }
+  let cpuSrc = null;
+  function openCpuDeck(opt) {
+    cpuPick = opt;
+    $('cpu-deck-name').textContent = opt.name;
+    cpuSrc.refresh();
+    renderCpuDeck();
+    $('cpu-deck').hidden = false;
+  }
+
+  function renderCpuDeck() {
+    const ul = $('cpu-deck-list');
+    ul.innerHTML = '';
+    const add = (name, sub, problems, d) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `cpu-picker__item sample-picker__item${(cpuPick.ref || null) === (d ? d.id : null) ? ' is-current' : ''}`;
+      const line = (cls, text) => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+      const n = line('sample-picker__name', name);
+      if (d && !d.sample) n.dataset.i18nNames = '';   // 自分のデッキの名前は中国語の表示でも訳さない
+      b.append(n, line('sample-picker__sub', sub));
+      if (problems.length) {
+        b.disabled = true;
+        b.append(line('sample-picker__ng', `部屋のルールに合いません: ${problems.join(' / ')}`));
+      }
+      b.addEventListener('click', () => {
+        $('cpu-deck').hidden = true;
+        cpuPick.onPick(d);
+      });
+      li.appendChild(b);
+      ul.appendChild(li);
+    };
+    add('既定の山札', 'フルパワーはランダム', [], null);
+    const list = listIn(srcIn(CPU_PICK_KEY));
+    for (const d of list) {
+      const { total, problems } = check(d, cpuPick.rule);
+      add(d.name, `${total}枚 / フルパワー: ${d.fp ? BY_ID.get(d.fp).name : 'なし'}`, problems, d);
+    }
+    $('cpu-deck-empty').hidden = list.length > 0;
+    ul.scrollTop = 0;
+  }
+
   // ---- 検査 ----
   /**
    * デッキの枚数と、部屋のルールで引っかかる所（サーバーの checkDeck と同じ）。problems が空なら使える。
@@ -733,6 +778,7 @@
     closeEdit();
     $('decks').hidden = true;
     $('deck-text').hidden = true;
+    $('cpu-deck').hidden = true;
   }
 
   function init() {
@@ -751,6 +797,10 @@
     for (const b of document.querySelectorAll('[data-deck-act]')) b.addEventListener('click', () => acts[b.dataset.deckAct]());
     $('sample-picker-close').addEventListener('click', () => { $('sample-picker').hidden = true; });
     $('sample-picker').addEventListener('click', (e) => { if (e.target.id === 'sample-picker') $('sample-picker').hidden = true; });
+    cpuSrc = srcTabs(CPU_PICK_KEY, renderCpuDeck);
+    $('cpu-deck-src').appendChild(cpuSrc);
+    $('cpu-deck-close').addEventListener('click', () => { $('cpu-deck').hidden = true; });
+    $('cpu-deck').addEventListener('click', (e) => { if (e.target.id === 'cpu-deck') $('cpu-deck').hidden = true; });
     $('deck-edit-save').addEventListener('click', saveEdit);
     $('deck-edit-cancel').addEventListener('click', cancelEdit);
     $('deck-edit-name').addEventListener('input', () => { if (edit) edit.dirty = true; });
@@ -784,7 +834,7 @@
   }
 
   SM.Decks = {
-    init, openList, renderList, close, check, toServer, toText, fromText,
+    init, openList, renderList, close, check, toServer, toText, fromText, openCpuDeck,
     list: () => decks.slice(),
     onChange: (f) => listeners.push(f),
     // サンプルデッキと、デッキを選ぶ欄（保存キーごと）の「自分のデッキ」「サンプルデッキ」の切り替え・選んでいるデッキ
