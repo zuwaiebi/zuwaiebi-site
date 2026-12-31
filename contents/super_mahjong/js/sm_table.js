@@ -106,7 +106,7 @@
       return true;
     };
     if (changed('head', [seatInfo, p.wind, p.score, p.riichi, p.out, p.cards.handCount])) renderHead(game, panel, p, seatInfo, self);
-    if (changed('field', [p.cards.field, p.cards.hand, p.cards.slots])) renderField(game, panel, p, self);
+    if (changed('field', [p.cards.field, p.cards.hand, p.cards.slots, p.cards.field.map((c) => clocks.has(c.iid))])) renderField(game, panel, p, self);
     if (changed('river', [p.discards, Boolean(game.lastDiscard && game.lastDiscard.seat === p.seat)])) renderRiver(game, panel, p, size);
     if (changed('melds', [p.hand, p.shown, p.handCount, p.kita, p.melds, p.held, p.altCount, p.glued])) renderMelds(game, panel, p, self);
   }
@@ -178,8 +178,9 @@
       // タイルフォースが有効なパワーは緑の縁。詳細にはメモ（唯我独尊の宣言・《光の護封剣》の「あと〇巡で破壊される」など）と、
       // カードごとに変わる数（残り回数など。c.unit はその単位で、《光の護封剣》《はめつのねがい》の残りの巡は「巡」）も出す
       if (c) {
+        const clock = clocks.has(c.iid) ? { clock: c.iid } : {};
         field.appendChild(SM.Cards.el(c.cid, {
-          size: 'tiny', count: c.n, unit: c.unit, fmt: c.fmt, cls: c.force ? 'is-force' : '', onClick: () => SM.Cards.showDetail(c.cid, { note: c.note, count: c.n }),
+          size: 'tiny', ...clock, count: c.n, unit: c.unit, fmt: c.fmt, cls: c.force ? 'is-force' : '', onClick: () => SM.Cards.showDetail(c.cid, { note: c.note, count: c.n, ...clock }),
         }));
       } else {
         const e = document.createElement('div');
@@ -534,6 +535,38 @@
     setHidden(box, false);
   }
 
+  // 場のカードの経過秒数（《夜神月》）。サーバーの cardClocks を受け取った時から、数えている間（run）だけ数え上げる。
+  // 数字を入れる所は data-clock（カードの番号）の付いた要素（場のカードの右上と、カードの詳細）
+  const clocks = new Map();   // iid → { ms, at: 受け取った時刻, run, max }
+  let clockTimer = null;
+  const clockMs = (c) => (c.run ? c.ms + performance.now() - c.at : c.ms);
+  function setClocks(list) {
+    const now = performance.now();
+    const next = new Map((list || []).map((c) => {
+      const old = clocks.get(c.iid);
+      // 通信の遅れの分の少しのずれなら前の数え方のまま（数字が戻って見えないように）
+      const keep = old && old.run && c.run && Math.abs(clockMs(old) - c.ms) < 300;
+      return [c.iid, keep ? old : { ms: c.ms, at: now, run: c.run, max: c.max }];
+    }));
+    clocks.clear();
+    next.forEach((c, iid) => clocks.set(iid, c));
+    const run = [...clocks.values()].some((c) => c.run);
+    // 対局の画面を離れたら止める（戻った時は、次に届いた情報でまた動く）
+    if (run && !clockTimer) clockTimer = setInterval(() => ($('screen-game').classList.contains('active') ? tickClocks() : stopClocks()), 100);
+    if (!run) stopClocks();
+  }
+  function stopClocks() { clearInterval(clockTimer); clockTimer = null; }
+  function tickClocks() {
+    if (!clocks.size) return;
+    document.querySelectorAll('[data-clock]').forEach((el) => {
+      const c = clocks.get(Number(el.dataset.clock));
+      if (!c) return;
+      const ms = clockMs(c);
+      const text = el.classList.contains('card__clock') ? `${Math.floor(ms / 1000)}秒` : `${(Math.floor(ms / 100) / 10).toFixed(1)}秒 / ${c.max / 1000}秒`;
+      if (el.textContent !== text) el.textContent = text;
+    });
+  }
+
   /**
    * 切ったけれどサーバーの返事がまだの牌（sm_input の outTile）を、手牌から除いて自分の河の最後に置いた卓の情報にする。
    * 返事が届けば同じ形になるので、手牌から出る演出は押した時に始まり、届いた時には何も変わらない（返事を待たずに動いて見える）
@@ -557,6 +590,7 @@
     lastRoom = room;
     const game = withOut(serverGame);
     renderTimeAttack(game.timeAttack);
+    setClocks(game.cardClocks);
     T().setView(game);
     viewKey = JSON.stringify([game.you, game.n, game.dir, game.red, game.cardsEnabled, game.slots, game.maskAll, game.maskOutside,
       game.tiles, game.reds, game.blues, game.allDora, game.doraKinds, game.doraTiles, game.asKinds, game.sps]);
@@ -575,6 +609,7 @@
       game.players.forEach((p) => renderPanel(game, room, p));
       renderCenter(game);
       renderHand(game);
+      tickClocks();
     } finally {
       maskAll = false;
       maskOut = false;
@@ -677,5 +712,5 @@
     if (lastGame) render(lastGame, lastRoom);
   }
 
-  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND, relName };
+  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND, relName, tickClocks };
 })();

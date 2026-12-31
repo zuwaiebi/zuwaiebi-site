@@ -99,7 +99,8 @@
    * @param {object} o { size: 'full'|'mini'|'tiny', onClick, cls, locked: 解放していないCカードとして出す（イラストとテキストを伏せる。詳細も同じ）,
    *                    count: テキストの {3} の所に出す数（クエストの残り回数など。詳細も同じ）、
    *                    unit: 小さい表示の「あと〇」の数に付ける単位（《光の護封剣》《はめつのねがい》の起きるまでの残りの巡は「巡」）、
-   *                    fmt: 小さい表示を「あと〇」でない形で出す時の形（{0} に数が入る。《封印された剣》の閾値は「出目≤{0}」） }
+   *                    fmt: 小さい表示を「あと〇」でない形で出す時の形（{0} に数が入る。《封印された剣》の閾値は「出目≤{0}」）、
+   *                    clock: 経過秒数を出すカードの番号（iid。《夜神月》。数字は SM.Table.tickClocks が入れる。showDetail も同じ） }
    */
   function el(cid, o = {}) {
     const size = o.size || 'mini';
@@ -140,6 +141,12 @@
         badge.textContent = o.fmt ? o.fmt.replace('{0}', o.count) : `あと${o.count}${o.unit || ''}`;
         d.appendChild(badge);
       }
+      if (o.clock !== undefined && size !== 'full') {
+        const badge = document.createElement('span');
+        badge.className = 'card__count card__clock notranslate';
+        badge.dataset.clock = o.clock;
+        d.appendChild(badge);
+      }
     }
     if (o.onClick) {
       d.classList.add('is-clickable');
@@ -177,6 +184,19 @@
       note.className = 'card-detail__note';
       linkify(note, o.note);
       body.appendChild(note);
+    }
+    // 場の《夜神月》の経過時間（開いている間も動く）
+    if (o.clock !== undefined) {
+      const p = document.createElement('p');
+      p.className = 'card-detail__note';
+      const sec = document.createElement('b');
+      sec.className = 'card-detail__clock notranslate';
+      sec.dataset.clock = o.clock;
+      const label = document.createElement('span');
+      label.textContent = '経過時間';
+      p.append(label, sec);
+      body.appendChild(p);
+      SM.Table.tickClocks();
     }
     if (o.extra) body.appendChild(o.extra);
     const acts = document.createElement('div');
