@@ -7,11 +7,11 @@
 //   - カード名・テキスト: js/sm_cards_zh_data.js（super_mahjong_cards_list_zh.csv から build-cards.mjs が作る）を card() で引く
 // カードの効果が数える「名前の文字数」は日本語の名前のまま（中国語のカードには日本語の名前と文字数を小さく添える）。
 // 置き換えたくない所（日本語の名前・和歌など）は translate="no" か .notranslate を付ける。
+// 対局中に《バイリンガル》で言語が入れ替わる時は、開き直さずに（部屋につないだまま）画面の文だけを入れ替える（syncBilingual）。
+// そのため、置き換えた文の元の日本語を覚えておく。
 (function () {
   const SM = (window.SuperMahjong = window.SuperMahjong || {});
   const KEY = 'super_mahjong_lang';
-  // 《バイリンガル》で別の言語の画面にしている間の印（このタブの間だけ。sessionStorage。保存した言語は変えない）
-  const SWAP_KEY = 'super_mahjong_lang_swap';
   const LANGS = { ja: '日本語', zh: '繁體中文' };
   // このファイルを読み込んだ URL の版の印（?v=2.02。サーバーの tools/stamp-version.mjs が HTML に付ける）。後から読み込むファイルにも
   // 同じ印を付けて、公開した直後に前の版のファイルと混ざらないようにする
@@ -33,19 +33,42 @@
     return /^zh/i.test(nav) ? 'zh' : 'ja';
   }
 
-  const swapped = (() => { try { return sessionStorage.getItem(SWAP_KEY) === '1'; } catch { return false; } })();
+  // baseLang: このプレイヤーの言語。lang: 今の画面の言語（《バイリンガル》の間だけ baseLang と違う）
   const baseLang = detect();
-  const lang = swapped ? (baseLang === 'zh' ? 'ja' : 'zh') : baseLang;
-  const zh = lang === 'zh';
+  let lang = baseLang;
+  let zh = lang === 'zh';
 
+  // 繁體字の字形のフォント（日本語のフォントに無い字が混ざらないように）と、辞書・カードの訳
+  const ZH_FONT = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap';
+  const ZH_FILES = ['js/sm_i18n_zh.js', 'js/sm_cards_zh_data.js'];
   if (zh) {
     const html = document.documentElement;
     html.lang = 'zh-Hant';
     // 置き換え終わるまで本文を隠す（日本語が一瞬見えないように。applyStatic で外す）
     html.classList.add('i18n-pending');
-    // 繁體字の字形のフォント（日本語のフォントに無い字が混ざらないように）と、辞書・カードの訳
-    document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">');
-    document.write(`<script src="js/sm_i18n_zh.js${FILE_VER}"><\/script><script src="js/sm_cards_zh_data.js${FILE_VER}"><\/script>`);
+    document.write(`<link href="${ZH_FONT}" rel="stylesheet" media="print" onload="this.media='all'">`);
+    document.write(ZH_FILES.map((f) => `<script src="${f}${FILE_VER}"><\/script>`).join(''));
+  }
+
+  /** 日本語で開いた画面で、中国語の辞書・カードの訳・フォントを後から読み込む（読み込めなければ、次に呼んだ時にもう一度試す） */
+  const zhReady = () => Boolean(window.SM_I18N_ZH && window.SM_CARDS_ZH);
+  let zhLoading = null;
+  function loadZh() {
+    if (!zhLoading) {
+      zhLoading = Promise.all(ZH_FILES.map((f) => new Promise((ok, ng) => {
+        const s = document.createElement('script');
+        s.src = f + FILE_VER;
+        s.onload = ok;
+        s.onerror = ng;
+        document.head.appendChild(s);
+      }))).then(() => {
+        const font = document.createElement('link');
+        font.rel = 'stylesheet';
+        font.href = ZH_FONT;
+        document.head.appendChild(font);
+      }).catch((e) => { zhLoading = null; throw e; });
+    }
+    return zhLoading;
   }
 
   // ---------- 辞書 ----------
@@ -314,35 +337,62 @@
 
   function skipped(el) { return Boolean(el && el.closest && el.closest(SKIP)); }
 
+  // 置き換えた所の元の日本語（日本語に戻す時に使う）: 文字の塊 → { ja, zh }、要素 → { 属性: { ja, zh } }、
+  // 段落ごとに置き換えた要素 → { ja, zh: 中身の並び, shown: 今出している方 }
+  const textOrig = new WeakMap();
+  const attrOrig = new WeakMap();
+  const blocks = new Map();
+  let titleJa = null;
+
   function textNode(n) {
     const v = n.nodeValue;
     if (!v || !CJK.test(v)) return;
+    const done = textOrig.get(n);
+    if (done && done.zh === v) return;
     // 名前を出す要素の中の、名前だけの文字の塊は訳さない
     if (isName(v) && n.parentElement && n.parentElement.closest(NAME_BOX)) return;
     const out = tr(v);
-    if (out !== v) n.nodeValue = out;
+    if (out === v) return;
+    textOrig.set(n, { ja: v, zh: out });
+    n.nodeValue = out;
+  }
+
+  function undoText(n) {
+    const o = textOrig.get(n);
+    if (o && o.zh === n.nodeValue) n.nodeValue = o.ja;
   }
 
   function attrs(el) {
     for (const a of ATTRS) {
       const v = el.getAttribute(a);
       if (!v || !CJK.test(v)) continue;
+      const o = attrOrig.get(el) || {};
+      if (o[a] && o[a].zh === v) continue;
       const out = tr(v);
-      if (out !== v) el.setAttribute(a, out);
+      if (out === v) continue;
+      o[a] = { ja: v, zh: out };
+      attrOrig.set(el, o);
+      el.setAttribute(a, out);
     }
   }
 
-  function walk(root) {
-    if (root.nodeType === 3) { if (!skipped(root.parentElement)) textNode(root); return; }
+  function undoAttrs(el) {
+    const o = attrOrig.get(el);
+    if (o) for (const a of Object.keys(o)) if (el.getAttribute(a) === o[a].zh) el.setAttribute(a, o[a].ja);
+  }
+
+  /** root の中の文字の塊と要素を順に渡す（既定は中国語への置き換え） */
+  function walk(root, onText = textNode, onEl = attrs) {
+    if (root.nodeType === 3) { if (!skipped(root.parentElement)) onText(root); return; }
     if (root.nodeType !== 1 || skipped(root)) return;
-    attrs(root);
+    onEl(root);
     const it = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.nodeType === 1 && n.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     let n;
     while ((n = it.nextNode())) {
-      if (n.nodeType === 3) textNode(n);
-      else attrs(n);
+      if (n.nodeType === 3) onText(n);
+      else onEl(n);
     }
   }
 
@@ -373,25 +423,51 @@
     return out;
   }
 
-  /** 静的な HTML を置き換える（<body> の最後、ほかのスクリプトが要素を掴む前に呼ぶ） */
+  /** 段落ごとに置き換えた要素の中身を入れ替える（要素は作り直さず、しまっておいたものに替える。付けた処理などが残るように） */
+  function swapBlocks(to, root) {
+    const from = to === 'zh' ? 'ja' : 'zh';
+    for (const [el, b] of blocks) {
+      if (b.shown === to || !root.contains(el)) continue;
+      b[from] = [...el.childNodes];
+      el.replaceChildren(...b[to]);
+      b.shown = to;
+    }
+  }
+
+  /**
+   * 静的な HTML を置き換える（<body> の最後、ほかのスクリプトが要素を掴む前に呼ぶ。
+   * 対局中に《バイリンガル》で中国語にする時にも使う）
+   */
   function applyStatic(root = document.body) {
     if (!zh) return;
     const d = load();
+    swapBlocks('zh', root);
     for (const el of mixedBlocks(root)) {
       const v = d.html.get(normKey(el.innerHTML));
-      if (v !== undefined) el.innerHTML = v;
+      if (v === undefined) continue;
+      blocks.set(el, { ja: [...el.childNodes], zh: null, shown: 'zh' });
+      el.innerHTML = v;
     }
     walk(root);
-    document.title = tr(document.title);
+    if (titleJa === null) titleJa = document.title;
+    document.title = tr(titleJa);
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.content = tr(desc.content);
     document.documentElement.classList.remove('i18n-pending');
   }
 
+  /** 置き換えた文を元の日本語に戻す */
+  function restore(root = document.body) {
+    swapBlocks('ja', root);
+    walk(root, undoText, undoAttrs);
+    if (titleJa !== null) document.title = titleJa;
+  }
+
   /** 後から足される文を置き換え続ける */
+  let mo = null;
   function observe(root = document.body) {
     if (!zh) return;
-    const mo = new MutationObserver((recs) => {
+    mo = new MutationObserver((recs) => {
       for (const r of recs) {
         if (r.type === 'childList') {
           for (const n of r.addedNodes) walk(n);
@@ -423,8 +499,8 @@
   }
 
   function setLang(l) {
-    if (!LANGS[l] || l === lang) return;
-    try { localStorage.setItem(KEY, l); sessionStorage.removeItem(SWAP_KEY); } catch { /* 保存できない環境 */ }
+    if (!LANGS[l] || l === baseLang) return;
+    try { localStorage.setItem(KEY, l); } catch { /* 保存できない環境 */ }
     // ?lang= があると開き直した時にそちらが勝つので外す
     const url = new URL(location.href);
     url.searchParams.delete('lang');
@@ -432,26 +508,42 @@
   }
 
   /**
-   * 《バイリンガル》: on の間は別の言語（日本語 ↔ 繁體中文）の画面にする。変わる時は、サーバーに開き直すことを知らせてから開き直す
-   * （開き直す間は CPU に代わらない。サーバーの room.js の 'reloading'）
+   * 《バイリンガル》: on の間は別の言語（日本語 ↔ 繁體中文）の画面にする。開き直さずに画面の文だけを入れ替える（2026-12-31。
+   * それまでは開き直していたので、一度部屋から抜けていた）。中国語の辞書がまだ無ければ、読み込めてから入れ替える
    */
-  let reloading = false;
+  let want = baseLang;
   function syncBilingual(on) {
-    if (Boolean(on) === swapped || reloading) return;
-    try {
-      if (on) sessionStorage.setItem(SWAP_KEY, '1'); else sessionStorage.removeItem(SWAP_KEY);
-    } catch { return; }
-    reloading = true;
-    if (SM.Main && SM.Main.state && SM.Main.state.room && SM.Net) SM.Net.send({ type: 'reloading' });
-    setTimeout(() => location.reload(), 150);
+    want = on ? (baseLang === 'zh' ? 'ja' : 'zh') : baseLang;
+    if (want === lang) return;
+    if (want === 'zh' && !zhReady()) loadZh().then(() => switchTo(want), () => { /* 次に届いた情報でもう一度試す */ });
+    else switchTo(want);
+  }
+
+  const switchFns = [];
+  function switchTo(l) {
+    if (l === lang) return;
+    if (mo) { mo.disconnect(); mo = null; }
+    lang = l;
+    zh = l === 'zh';
+    document.documentElement.lang = zh ? 'zh-Hant' : 'ja';
+    // 別の言語にする時は、対局中は見えないロビーをそのままにする（ガイドなど文が多く、スマホでは訳すのに時間がかかるため）。
+    // 元の言語に戻す時は、入れ替えていた間にロビーに足された文もあるので、すべて見る
+    const roots = [...document.body.children].filter((e) => l === baseLang || e.id !== 'screen-lobby');
+    // カード・卓のように、表示の言語の文を自分で作っている所を先に描き直してから、残りの文を入れ替える
+    for (const f of switchFns) f(roots);
+    for (const r of roots) { if (zh) applyStatic(r); else restore(r); }
+    observe();
   }
 
   SM.I18n = {
     /** 後から読み込むファイルに付ける版の印（?v=…。無ければ空） */
     fileVer: FILE_VER,
-    lang, zh, LANGS, t: tr, card, cardSearchText, applyStatic, observe, collect, setLang, setNames, syncBilingual,
-    /** 《バイリンガル》で別の言語の画面にしている */
-    swapped,
+    /** 今の画面の言語（《バイリンガル》の間は baseLang と違う） */
+    get lang() { return lang; },
+    get zh() { return zh; },
+    baseLang, LANGS, t: tr, card, cardSearchText, applyStatic, observe, collect, setLang, setNames, syncBilingual,
+    /** 開き直さずに言語が入れ替わった時に呼ぶ処理を足す（入れ替える所の要素の並びを渡す） */
+    onSwitch(f) { switchFns.push(f); },
     /** プレイヤー名などを表示の言語にする（人が付けた名前はそのまま、CPU の名前などは訳す） */
     name: (s) => (isName(s) ? s : tr(s)),
     /** 中国語の表示で訳が見つからなかった文（開発用: コンソールで SuperMahjong.I18n.missing() ） */

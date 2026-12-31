@@ -25,10 +25,13 @@
     for (const alt of [c.key, c.ruby]) if (alt && !alt.includes('#') && !BY_NAME.has(norm(alt))) BY_NAME.set(norm(alt), c.id);
   }
   // 中国語の表示: 中国語のカード名でも探せるように（中国語のテキスト・ログの《》）
-  for (const c of window.SM_CARDS || []) {
-    const v = SM.I18n.card(c);
-    if (v.name !== c.name && !BY_NAME.has(norm(v.name))) BY_NAME.set(norm(v.name), c.id);
+  function addShownNames() {
+    for (const c of window.SM_CARDS || []) {
+      const v = SM.I18n.card(c);
+      if (v.name !== c.name && !BY_NAME.has(norm(v.name))) BY_NAME.set(norm(v.name), c.id);
+    }
   }
+  addShownNames();
   const cidOfName = (name) => BY_NAME.get(norm(name)) || null;
   const LINK_RE = /《([^《》]+)》/g;
 
@@ -49,9 +52,12 @@
     return out + esc(text.slice(last));
   }
 
-  /** 要素の中身を文にする（《カード名》は押せる印を付ける） */
+  /** 要素の中身を文にする（《カード名》は押せる印を付ける）。元の文は、言語が入れ替わった時に作り直せるように覚えておく */
+  const linkText = new WeakMap();
   function linkify(node, text) {
     node.innerHTML = linkHtml(text == null ? '' : text);
+    linkText.set(node, { text, lang: SM.I18n.lang });
+    node.dataset.linked = '';
     return node;
   }
 
@@ -93,6 +99,47 @@
     return `<span class="card__badge" style="background:${colorOf(def) || '#555'}">${esc(SM.I18n.t(def.type))}</span>`;
   }
 
+  /** カードの絵より上（名前）と下（タイプ・テキスト）の HTML。名前・テキストは表示する言語で */
+  function wordsHtml(def, o) {
+    // 中国語の時は、名前の下に日本語の名前と、カードの効果が数える日本語の名前の文字数
+    const v = SM.I18n.card(def);
+    const nameLen = [...v.name].length;
+    const nameScale = nameLen <= 6 ? 1 : Math.max(0.38, 6 / nameLen);
+    // ルビのあるカード（7777777{{セブンス・セブン}} など）は名前の上に読みを小さく出す
+    const nameHtml = v.ruby ? `<ruby>${esc(v.name)}<rt>${esc(v.ruby)}</rt></ruby>` : esc(v.name);
+    return {
+      head: `<div class="card__name notranslate${v.ruby ? ' card__name--ruby' : ''}" style="--ns:${nameScale}">${nameHtml}</div>`
+        // 長い名前は名前だけを「…」で切り、文字数はいつも見せる
+        + (v.jname ? `<div class="card__jname notranslate" lang="ja"><span class="card__jname-name">${esc(v.jname)}</span><span class="card__jname-n">(${v.jlen}字)</span></div>` : ''),
+      foot: `<div class="card__type">${typeBadge(def)}</div>`
+        + (o.size === 'full' ? `<div class="card__text notranslate">${o.locked ? `<p>${esc(SM.I18n.t(LOCKED_TEXT))}</p>` : formatText(def, o.count)}</div>` : ''),
+    };
+  }
+
+  const made = new WeakMap();   // 作ったカード要素 → { def, o, lang }（言語が入れ替わった時に文だけ作り直す）
+
+  /** 言語が入れ替わった時（《バイリンガル》）: roots の中のカードの名前・テキストと、《カード名》のリンクを付けた文を、その言語で作り直す */
+  function relang(roots) {
+    addShownNames();
+    const { lang } = SM.I18n;
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+    all('.card[data-cid]').forEach((d) => {
+      const m = made.get(d);
+      const art = m && m.lang !== lang && d.querySelector(':scope > .card__art');
+      if (!art) return;
+      m.lang = lang;
+      // 絵と、後から足した印（枚数・選んだ順など）は残す
+      d.querySelectorAll(':scope > .card__name, :scope > .card__jname, :scope > .card__type, :scope > .card__text').forEach((e) => e.remove());
+      const { head, foot } = wordsHtml(m.def, m.o);
+      art.insertAdjacentHTML('beforebegin', head);
+      art.insertAdjacentHTML('afterend', foot);
+    });
+    all('[data-linked]').forEach((n) => {
+      const t = linkText.get(n);
+      if (t && t.lang !== lang) linkify(n, t.text);
+    });
+  }
+
   /**
    * カード要素を作る
    * @param {string|null} cid カードID（null なら裏向き）
@@ -120,20 +167,13 @@
       if (def.fullArt && !o.locked) d.classList.add('card--fullart');
       // フルパワーのカード（フルパワー・超・フルパワー・Cフルパワー・C超・フルパワー）はカード名を赤（2026-12-23 ユーザー指定。CSS の .card--redname）
       if (def.typeKey === 'full') d.classList.add('card--redname');
-      // 名前・テキストは表示する言語で（中国語の時は、名前の下に日本語の名前と、カードの効果が数える日本語の名前の文字数）
-      const v = SM.I18n.card(def);
-      const nameLen = [...v.name].length;
-      const nameScale = nameLen <= 6 ? 1 : Math.max(0.38, 6 / nameLen);
       const img = o.locked ? LOCKED_IMG : def.img;
-      // ルビのあるカード（7777777{{セブンス・セブン}} など）は名前の上に読みを小さく出す
-      const nameHtml = v.ruby ? `<ruby>${esc(v.name)}<rt>${esc(v.ruby)}</rt></ruby>` : esc(v.name);
-      d.innerHTML = `<div class="card__name notranslate${v.ruby ? ' card__name--ruby' : ''}" style="--ns:${nameScale}">${nameHtml}</div>`
-        // 長い名前は名前だけを「…」で切り、文字数はいつも見せる
-        + (v.jname ? `<div class="card__jname notranslate" lang="ja"><span class="card__jname-name">${esc(v.jname)}</span><span class="card__jname-n">(${v.jlen}字)</span></div>` : '')
+      const { head, foot } = wordsHtml(def, { ...o, size });
+      made.set(d, { def, o: { ...o, size }, lang: SM.I18n.lang });
+      d.innerHTML = head
         // イラストがまだ無いカード（新カードなど）は仮の絵（NO IMAGE）。画像を data/card_img/ に置いて build-cards を実行すると差し替わる
         + `<div class="card__art${img || def.typeKey === 'random' || def.typeKey === 'deleted' ? '' : ' card__art--empty'}">${img ? `<img src="${IMG_DIR}${encodeURIComponent(img)}" alt="" loading="lazy" draggable="false">` : ''}</div>`
-        + `<div class="card__type">${typeBadge(def)}</div>`
-        + (size === 'full' ? `<div class="card__text notranslate">${o.locked ? `<p>${esc(SM.I18n.t(LOCKED_TEXT))}</p>` : formatText(def, o.count)}</div>` : '');
+        + foot;
       // カードごとに変わる数（クエストの残り回数など）は、小さい表示でも右上に出す
       if (o.count !== undefined && o.count !== null && size !== 'full') {
         const badge = document.createElement('span');
@@ -268,7 +308,8 @@
     return !!s && GAME_SCREENS.has(s.id);
   }
 
-  // カードをプレイした時の大きな表示。targetLine: 「使用者 >>> 選んだもの」の行（無ければ null）
+  // カードをプレイした時の大きな表示。caption: 見出しの文（名前と続きの言葉に分けた並びでもよい。別の文字の塊にして、人の名前は訳さない）、
+  // targetLine: 「使用者 >>> 選んだもの」の行（無ければ null）
   let overlayTimer = null;
   // カードタイプの色（--rc）と、フルパワー・超・フルパワーの印を付け、光を足す（sm_fx_act.js。wiki には無い）
   function decoratePlay(box, cid, trigger) {
@@ -288,7 +329,8 @@
     box.classList.remove('is-trigger');
     const cap = document.createElement('div');
     cap.className = 'card-play__caption';
-    cap.textContent = caption;
+    if (Array.isArray(caption)) cap.dataset.i18nNames = '';
+    cap.append(...[caption].flat());
     box.appendChild(cap);
     if (targetLine) {
       targetLine.classList.add('card-play__target');
@@ -355,5 +397,5 @@
   /** カードではないが、カードと同じ見た目・詳細で出すもの（デッキの「ランダム」）を足す。カード一覧・《》のリンクには出ない */
   function register(def) { DEFS.set(def.id, def); }
 
-  SM.Cards = { el, def: (cid) => DEFS.get(cid), showDetail, hideDetail, showPlayed, showTriggered, init, TYPE_COLOR, LOCKED_TEXT, linkify, linkHtml, register };
+  SM.Cards = { el, def: (cid) => DEFS.get(cid), showDetail, hideDetail, showPlayed, showTriggered, init, TYPE_COLOR, LOCKED_TEXT, linkify, linkHtml, register, relang };
 })();

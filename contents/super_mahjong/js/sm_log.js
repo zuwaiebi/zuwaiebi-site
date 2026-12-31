@@ -65,7 +65,7 @@
     const box = $('log-list');
     if (box) box.innerHTML = '';
     const latest = $('log-latest');
-    if (latest) latest.textContent = '';
+    if (latest) SM.Cards.linkify(latest, '');
   }
 
   function init() {

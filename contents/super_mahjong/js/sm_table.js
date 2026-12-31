@@ -660,7 +660,7 @@
       else if (e.type === 'cardPlay') {
         const who = SM.Main.seatName(e.seat);
         const verb = e.replay ? 'がプレイし直した' : e.reaction ? 'の割り込み' : 'がプレイ';
-        SM.Cards.showPlayed(e.cid, `${SM.I18n.name(who)}${SM.I18n.t(verb)}`, SM.Icons.targetLine(e.seat, e.shown, e.reactTo));
+        SM.Cards.showPlayed(e.cid, [who, verb], SM.Icons.targetLine(e.seat, e.shown, e.reactTo));
       } else if (e.type === 'happening') {
         SM.Cards.showPlayed(e.cid, `${SM.Main.seatName(e.seat)}のハプニング！`);
       } else if (e.type === 'powerTrigger') {
@@ -712,5 +712,12 @@
     if (lastGame) render(lastGame, lastRoom);
   }
 
-  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND, relName, tickClocks };
+  /** 言語が入れ替わった時（《バイリンガル》）: 対局の画面なら描き直し、そうでなければ次に描く時に作り直す */
+  function relang() {
+    panelKeys.clear();
+    partKeys = {};
+    if ($('screen-game').classList.contains('active')) rerender();
+  }
+
+  SM.Table = { render, showEvents, meldEl, posOf, rerender, WIND, relName, tickClocks, relang };
 })();

@@ -16,10 +16,8 @@
     // 対局の画面を離れたら、出ている演出をやめる（待たせていた結果の画面も出さない）
     if (id !== 'screen-game') { SM.FxWin.cancel(); SM.FxCore.clear(); }
     // 《バイリンガル》で言語を入れ替えていたら、対局の画面を離れた時に戻す
-    if (!IN_GAME_SCREENS.includes(id)) SM.I18n.syncBilingual(false);
+    if (id !== 'screen-game') SM.I18n.syncBilingual(false);
   }
-  // 対局の間の画面（局の結果は対局の画面の上に出す）
-  const IN_GAME_SCREENS = ['screen-game', 'screen-pregame', 'screen-intro', 'screen-cutin', 'screen-shop', 'screen-interlude'];
 
   let toastTimer = null;
   function toast(msg) {
@@ -31,11 +29,11 @@
   }
 
   // 点数の表示: カスタムモードの青天井で大きくなった時（1億以上）は、上の2つの単位までで出す（例: 527兆7655億）
-  const UNITS = SM.I18n.zh
-    // 中国語（繁體字）の表示では繁體字の単位
-    ? ['', '萬', '億', '兆', '京', '垓', '秭', '穰', '溝', '澗', '正', '載', '極', '恆河沙', '阿僧祇', '那由他', '不可思議', '無量大數']
-    : ['', '万', '億', '兆', '京', '垓', '𥝱', '穣', '溝', '澗', '正', '載', '極', '恒河沙', '阿僧祇', '那由他', '不可思議', '無量大数'];
+  const UNITS_JA = ['', '万', '億', '兆', '京', '垓', '𥝱', '穣', '溝', '澗', '正', '載', '極', '恒河沙', '阿僧祇', '那由他', '不可思議', '無量大数'];
+  // 中国語（繁體字）の表示では繁體字の単位
+  const UNITS_ZH = ['', '萬', '億', '兆', '京', '垓', '秭', '穰', '溝', '澗', '正', '載', '極', '恆河沙', '阿僧祇', '那由他', '不可思議', '無量大數'];
   function points(n) {
+    const UNITS = SM.I18n.zh ? UNITS_ZH : UNITS_JA;
     const v = Number(n);
     if (!Number.isFinite(v) || Math.abs(v) < 1e8) return String(n);
     const a = Math.abs(v);
@@ -96,6 +94,8 @@
     if ((room.mission || room.daily || room.endless) && room.state === 'waiting') return;
     state.room = room;
     protectNames(room);
+    // 《バイリンガル》の間は別の言語の画面にする（卓の情報を描く前に入れ替える。対局の画面でなければ元の言語に戻す）
+    SM.I18n.syncBilingual(Boolean(m.game && m.game.bilingual));
     applyTheme(room);
     document.querySelectorAll('[data-exit]').forEach((b) => b.classList.toggle('is-blink', missionAchieved(room)));
     // ミッション中はミッションの曲を流す（2回戦は部屋情報の mission.bgm）
@@ -172,9 +172,8 @@
     show('screen-game');
     if (m.game) {
       state.game = m.game;
-      // 《夜雀「真夜中のコーラスマスター」》: この局の間だけ流す曲。《バイリンガル》: 別の言語の画面にする間（変わる時は開き直す）
+      // 《夜雀「真夜中のコーラスマスター」》: この局の間だけ流す曲
       SM.Audio.setSpecial(m.game.bgm || null);
-      SM.I18n.syncBilingual(Boolean(m.game.bilingual));
       SM.Input.update(m.game);
       SM.Table.render(m.game, room);
       SM.Table.showEvents(m.game, m.events);
@@ -301,6 +300,12 @@
     SM.Log.init();
     SM.Result.init();
     SM.Tutorial.init();
+    // 《バイリンガル》で言語が入れ替わった時: 表示の言語の文を自分で作っている所を描き直す
+    SM.I18n.onSwitch((roots) => {
+      SM.Cards.relang(roots);
+      SM.Table.relang();
+      SM.Monty.update(state.game);
+    });
     $('pile-box').addEventListener('click', (e) => { if (e.target.id === 'pile-box' || e.target.id === 'pile-close') $('pile-box').hidden = true; });
     $('dora-box').addEventListener('click', (e) => { if (e.target.id === 'dora-box' || e.target.id === 'dora-close') $('dora-box').hidden = true; });
     document.querySelectorAll('[data-exit]').forEach((b) => b.addEventListener('click', askExit));
